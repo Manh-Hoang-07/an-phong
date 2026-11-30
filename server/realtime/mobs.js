@@ -336,6 +336,7 @@ class World {
     if (m.state === 'windup') {
       if (now >= m.stateUntil) {
         m.state = 'lunge';
+        m.lungeHit = false;
         m.stateUntil = now + (d.boss ? 320 : 240);
         if (fly && best) {
           const ang = Math.atan2(best.y - m.y, best.x - m.x);
@@ -351,6 +352,15 @@ class World {
       m.x += m.lvx * dt;
       if (fly) m.y += m.lvy * dt;
       else { m.x = Math.max(m.span[0] - 4, Math.min(m.span[1] + 4, m.x)); this.fall(m, dt); }
+      // Đòn lao trúng người nào (chạm hộp va chạm) thì NGƯỜI ĐÓ nhận sát thương do server tính (hooks.mobStrike)
+      if (!m.lungeHit && d.atk > 0 && this.hooks.mobStrike) {
+        const half = big ? 70 : 30;
+        for (const p of living) {
+          const ddx = Math.abs(p.x - m.x), feet = p.y + 30;
+          const hitIt = fly ? Math.hypot(ddx, p.y - m.y) < 48 : ddx < half + 10 && Math.abs(feet - m.y) < 50;
+          if (hitIt) { m.lungeHit = true; this.hooks.mobStrike(m, p.id, now); break; }
+        }
+      }
       if (now >= m.stateUntil) this.endAttack(m, now);
       return;
     }
@@ -389,10 +399,12 @@ class World {
       if ((!d.style || d.style === 'slam') && now > m.nextSlam) {
         m.nextSlam = now + (m.enraged ? 3200 : 4500);
         this.hooks.emit({ t: 'mact', u: m.uid, a: 'slam' });
+        if (this.hooks.bossAct) this.hooks.bossAct(m, 'slam', now);
       }
       if (d.style && d.style !== 'slam' && now > m.nextSpecial) {
         m.nextSpecial = now + (m.enraged ? 4800 : 6200);
         this.hooks.emit({ t: 'mact', u: m.uid, a: 'special' });
+        if (this.hooks.bossAct) this.hooks.bossAct(m, 'special', now);
       }
     }
 

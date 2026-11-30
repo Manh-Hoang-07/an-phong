@@ -31,6 +31,9 @@
     "check:ky-nguyen": "node server/tools/check/check-ky-nguyen.js",
     "check:super-ults": "node server/tools/check/check-super-ults.js",
     "check:skills-panel": "node server/tools/check/check-skills-panel.js",
+    "check:combat": "node server/tools/check/check-combat-server.js",
+    "check:combat-e2e": "node server/tools/check/check-combat-e2e.js",
+    "check:balance": "node server/tools/check/check-balance.js",
     "check:gear": "node server/tools/check/check-gear-systems.js"
   },
   "engines": {

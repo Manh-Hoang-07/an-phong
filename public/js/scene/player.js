@@ -238,6 +238,11 @@ WorldScene.mix(class WorldPlayer {
     const now = Date.now();
     if (now < (this.potionReadyAt || 0)) return;
     this.potionReadyAt = now + 450;
+    if (this.serverCombat()) {
+      // Máu / MP thật do server giữ: chỉ báo dùng bình, server hồi và gửi gói ps + pheal (không dự đoán, không trừ trước)
+      Net.action('use', { item: id });
+      return;
+    }
     // Hồi máu NGAY khi bấm (cùng công thức với server), server kiểm tra sau; nếu bị từ chối thì trả lại như cũ
     const def = GameData.ITEMS[id], st = App.stats;
     const healHp = (def.hp || 0) + (def.hpPct ? Math.round(st.maxHp * def.hpPct) : 0);
@@ -265,7 +270,7 @@ WorldScene.mix(class WorldPlayer {
   // (không đánh / dùng kỹ năng và không bị đánh trong 2 giây gần nhất).
   // Đang biến hình: máu và năng lượng VẪN hồi y như bình thường; ấn trừ mỗi giây nên thực nhận = hồi − hao.
   regen() {
-    if (this.dead) return;
+    if (this.dead || this.serverCombat()) return;   // hồi máu / MP do server (cstate.js), gửi qua gói ps
     const now = this.time.now, R = GameData.REGEN;
     // Buff hồi máu liên tục (Ân Sủng, Thanh Tẩy, Ý Chí Hộ Vệ, Phước Lành…): `regen` là % máu tối đa mỗi 2 giây.
     // Trước đây chỉ đọc buff 'grace' nên mọi buff khác khai `regen` đều vô tác dụng; giờ cộng dồn mọi buff đang bật.
@@ -674,8 +679,9 @@ WorldScene.mix(class WorldPlayer {
     if (!unlocked) { UI.log('Ấn thức tỉnh chưa được mở khóa. Hãy hoàn thành nhiệm vụ NPC ẩn và dùng sách tương ứng.', '#bdbdbd'); return; }
     if (App.form) { this.endForm(); return; }
     if (time < (this.formReadyAt || 0)) return;
+    if (Date.now() < (App.player.formCdUntil || 0)) { UI.log(`Biến hình đang hồi chiêu (còn ${Math.ceil((App.player.formCdUntil - Date.now()) / 1000)} giây).`, '#ffca28'); return; }
     const drain = aw?.drain || 3;
-    const need = drain * 3;   // phải đủ ít nhất 3 giây biến hình
+    const need = Math.max(drain, this.formMpDrain(aw)) * 3;   // phải đủ ít nhất 3 giây biến hình
     if (App.mp < need || App.sta < need || App.staLocked) { UI.log(`Không đủ năng lượng / thể lực để biến hình (cần ${need}).`, '#ffca28'); return; }
     // Giữ nguyên % máu, năng lượng VÀ thể lực khi giá trị tối đa đổi theo ấn
     // (không thì thanh thể lực tụt/mắc ở mức cũ dù max mới đã tăng).
@@ -710,12 +716,12 @@ WorldScene.mix(class WorldPlayer {
       UI.refresh();
     }).catch(() => { this.formSwitching = false; });
   }
-  endForm(reason) {
+  endForm(reason, fromServer = false) {
     if (!App.form) return;
     const hpRatio = App.hp / App.stats.maxHp, mpRatio = App.mp / App.stats.maxMp;
     const staRatio = App.stats.maxSta ? App.sta / App.stats.maxSta : 1;
     App.form = false;
-    Net.action('form_toggle');
+    if (!fromServer) Net.action('form_toggle');   // server tự tắt (hết MP / thể lực) thì đã đổi p.formActive rồi
     App.recalcStats();
     App.hp = Math.max(1, Math.round(App.stats.maxHp * hpRatio));
     App.mp = Math.max(0, Math.round(App.stats.maxMp * mpRatio));
@@ -739,8 +745,13 @@ WorldScene.mix(class WorldPlayer {
     return { mp, sta: S.regen * staRate * staBoost };
   }
 
+  // Năng lượng hao mỗi giây khi biến hình: theo % MP tối đa của ấn (không dưới mức hao phẳng)
+  formMpDrain(aw) {
+    return Math.max(aw?.drain || 3, Math.round(App.stats.maxMp * (aw?.drainPct || 0) / 100));
+  }
+
   formTick(time, delta) {
-    if (!App.form) return;
+    if (!App.form || this.serverCombat()) return;   // hao biến hình do server tính (gói form_end khi hết)
     const aw = this.activeAwaken();
     if (!aw || this.dead) { this.endForm(); return; }
     // Trừ theo từng giây tròn (hiện số trên thanh đổi đều 1, 2 mỗi giây)
@@ -748,19 +759,22 @@ WorldScene.mix(class WorldPlayer {
     const drain = aw.drain || 3;
     while (this.formDrainAcc >= 1000) {
       this.formDrainAcc -= 1000;
-      App.mp = Math.max(0, App.mp - drain);
+      App.mp = Math.max(0, App.mp - this.formMpDrain(aw));
       App.sta = Math.max(0, App.sta - drain);
     }
     // Ấn KHÔNG chặn hồi phục: regen() và staminaTick() vẫn chạy, nên thực nhận = hồi − hao.
     // Vì vậy chỉ kết thúc khi cạn thật và hồi phục không đủ bù (nếu đủ bù thì biến hình tự nuôi được).
+    // Ấn KHÔNG chặn hồi phục: regen() và staminaTick() vẫn chạy, nên thực nhận = hồi − hao.
+    // Hao năng lượng theo % MP tối đa (drainPct) nên đang giao chiến (không hồi MP) là tụt thật; kết thúc khi cạn mà hồi không bù nổi.
     const rate = this.formRegenRates();
-    if (App.mp <= 0 && rate.mp < drain) this.endForm('Hết năng lượng, biến hình kết thúc.');
+    if (App.mp <= 0 && rate.mp < this.formMpDrain(aw)) this.endForm('Hết năng lượng, biến hình kết thúc.');
     else if (App.sta <= 0 && rate.sta < drain) { App.staLocked = true; this.endForm('Hết thể lực, biến hình kết thúc.'); }
   }
 
   // Hồi thể lực từ từ (gọi mỗi khung hình)
   // Đang biến hình vẫn hồi: ấn trừ mỗi giây, phần hồi bù vào đó nên thực nhận = hồi − hao.
   staminaTick(time, delta) {
+    if (this.serverCombat()) return;   // thể lực thật do server hồi
     const S = GameData.STAMINA, max = App.stats.maxSta;
     if (App.sta == null) App.sta = max;
     if (App.sta < max && !this.dead) {

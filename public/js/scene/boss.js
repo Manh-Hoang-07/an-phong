@@ -57,6 +57,7 @@ WorldScene.mix(class WorldBoss {
   // ------------------------------------------------------------------ Đòn riêng của từng trùm
   // Đạn của trùm: bay thẳng tới người chơi, không bị chặn bởi địa hình (để né bằng cách di chuyển/nhảy)
   bossShoot(m, o) {
+    if (this.serverCombat()) return;   // đạn trùm do server mô phỏng, gửi bsh để vẽ (svcombat.js)
     const s = m.sprite, pl = this.player;
     const ang = o.angle != null ? o.angle
       : Math.atan2(pl.body.center.y - s.body.center.y, pl.x - s.x);
@@ -83,7 +84,7 @@ WorldScene.mix(class WorldBoss {
       if (p.life <= 0 || p.img.x < -60 || p.img.x > this.worldW + 60 || p.img.y < -100 || p.img.y > this.worldH + 100) {
         p.img.destroy(); this.enemyShots.splice(this.enemyShots.indexOf(p), 1); continue;
       }
-      if (this.dead) continue;
+      if (this.dead || p.srv) continue;   // đạn server: trúng hay không do server báo (bsx)
       if (Phaser.Geom.Intersects.RectangleToRectangle(p.img.getBounds(), this.pBounds())) {
         this.hurtPlayer(p.dmg, Math.sign(p.vx) || 1, 180, null, p.owner);
         p.img.destroy(); this.enemyShots.splice(this.enemyShots.indexOf(p), 1);
@@ -128,7 +129,7 @@ WorldScene.mix(class WorldBoss {
       if (!m.alive || this.dead) return;
       this.cameras.main.flash(120, 60, 120, 255);
       if (Math.abs(pl.body.bottom - s.y) < 34) {
-        this.playerSlowUntil = this.time.now + 2600;
+        if (!this.serverCombat()) this.playerSlowUntil = this.time.now + 2600;
         this.hurtPlayer(Math.round(m.def.atk * 0.8), Math.sign(pl.x - s.x) || 1, 320, m);
         this.floatText(pl.x, pl.y - 40, 'Chậm!', '#8fe0ff', 14);
       }
@@ -146,7 +147,7 @@ WorldScene.mix(class WorldBoss {
       this.cameras.main.flash(120, 140, 220, 255);
       for (const x of spots) {
         if (Math.abs(pl.x - x) < 95 && Math.abs(pl.body.bottom - s.y) < 46) {
-          this.playerSlowUntil = this.time.now + 3000;
+          if (!this.serverCombat()) this.playerSlowUntil = this.time.now + 3000;
           this.hurtPlayer(Math.round(m.def.atk * 0.7), Math.sign(pl.x - s.x) || 1, 200, m);
         }
       }

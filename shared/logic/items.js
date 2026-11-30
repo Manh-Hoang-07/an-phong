@@ -52,8 +52,17 @@
   function statLabel(k) { return (AFFIXES[k] && AFFIXES[k].name) || STAT_NAMES[k] || k; }
   function statUnit(k) { return k === 'crit' || k === 'staRegen' || k === 'skill' || k === 'cdr' || k === 'lifesteal' || k === 'boss' || k === 'goldfind' || k === 'expfind' ? '%' : (AFFIXES[k] && AFFIXES[k].unit) || ''; }
 
-  function upgradeCost(plus) {
-    return { gold: 15 * (plus + 1) * (plus + 1), stones: Math.ceil((plus + 1) / 3) };
+  // Chi phí nâng cấp từ +plus lên +(plus+1) của món cấp itemLevel (xem balance.js): xu theo số lần hạ quái cùng cấp,
+  // đá (quy ra đá thường) tăng theo bộ đồ.
+  function upgradeCost(plus, itemLevel) {
+    const lv = itemLevel || 1;
+    return { gold: G.upgradeGold(lv, plus), stones: Math.max(1, Math.round(Math.ceil((plus + 1) / 3) * G.stoneMul(lv))) };
+  }
+  // Tổng đá trong túi quy ra đá thường (đá bậc cao tính theo giá trị)
+  function stoneTotal(player) {
+    let n = 0;
+    for (const e of player.bag || []) if (G.STONE_VALUE[e.id]) n += G.STONE_VALUE[e.id] * (e.qty || 1);
+    return n;
   }
   // Chỉ thất bại ở ngưỡng cuối (+11 → +12) mới giảm 1 cấp; các cấp thấp hơn thất bại thì giữ nguyên.
   function upgradeFailDrops(plus) { return plus + 1 >= 12; }
@@ -81,7 +90,7 @@
     if (!def || !def.stats) return { main, aff, all };
     // Đồ nhiễm: chỉ số chính mạnh hơn đồ thường cùng cấp — đó là lý do người ta vẫn mặc nó
     const nhiemMul = inst.nhiem > 0 ? NHIEM_STAT_MUL : 1;
-    const mul = (inst.roll || 1) * QUALITY_MUL[inst.q || 1] * (1 + 0.08 * (inst.plus || 0)) * nhiemMul;
+    const mul = (inst.roll || 1) * QUALITY_MUL[inst.q || 1] * G.upgradeMul(def.level || 1, inst.plus || 0) * nhiemMul;
     for (const k in def.stats) {
       // Chí mạng trên đồ là số cố định: không nhân theo độ ngẫu nhiên, phẩm chất hay cấp cường hóa (để không chạm trần 60% quá sớm)
       main[k] = k === 'crit' ? r1(def.stats[k]) : Math.round(def.stats[k] * mul);
@@ -328,7 +337,7 @@
     return isBroken(inst) ? Math.floor(base * DUR().BROKEN_SELL) : base;
   }
 
-  Object.assign(G, { durInfinite, mobFactor, gradeWear, durMax, durCur, isBroken, durPct, weaponWearPts, armorWearPts, applyWear, applyDeathWear, repairCost, repairFull, setOfLevel, setOfItem, setCounts, setBonusOf, statLabel, statUnit, upgradeCost, upgradeFailDrops, normalizeInst, instStats, rollQuality, rollAffixes, makeInst, perfection, sellPrice,
+  Object.assign(G, { durInfinite, mobFactor, gradeWear, durMax, durCur, isBroken, durPct, weaponWearPts, armorWearPts, applyWear, applyDeathWear, repairCost, repairFull, setOfLevel, setOfItem, setCounts, setBonusOf, statLabel, statUnit, upgradeCost, stoneTotal, upgradeFailDrops, normalizeInst, instStats, rollQuality, rollAffixes, makeInst, perfection, sellPrice,
     PERFECT_MIN, SEAL_AFFIX_COUNT, canSeal, sealCost,
     NHIEM_STAT_MUL, NHIEM_HP_PENALTY, NHIEM_MAX, NHIEM_CHANCE, isRedGate, rollNhiem, isNhiem, nhiemLoad, nhiemHpMul, cleanseNhiem, nhiemText });
 })(typeof module === 'object' && module.exports ? require('../core') : self.GameData);

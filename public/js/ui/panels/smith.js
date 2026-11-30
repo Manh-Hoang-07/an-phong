@@ -6,7 +6,7 @@
   // ---------- Thợ rèn: nâng cấp, tẩy luyện, phân rã
   function panelSmith() {
     const p = App.player;
-    const stones = p.bag.filter(e => e.id === 'da_cuong_hoa').reduce((s, e) => s + e.qty, 0);
+    const stones = G.stoneTotal(p);   // quy ra đá thường (đá bậc cao tính theo giá trị)
     const items = [];
     if (S.smithTab !== 'salvage') for (const s of G.SLOTS) if (p.equip[s]) items.push({ where: 'equip', key: s, entry: p.equip[s], tag: 'Đang mặc' });
     for (const e of p.bag) if (G.ITEMS[e.id].slot) items.push({ where: 'bag', key: e.uid, entry: e, tag: 'Trong túi' });
@@ -45,7 +45,7 @@
       const plus = e.plus || 0;
       if (plus >= G.UPGRADE_MAX) html += `<p class="gold">Đã đạt tối đa +${G.UPGRADE_MAX}.</p>`;
       else {
-        const c = G.upgradeCost(plus);
+        const c = G.upgradeCost(plus, G.ITEMS[e.id].level);
         const rate = Math.round(G.UPGRADE_RATES[plus] * 100);
         const next = G.instStats({ ...e, plus: plus + 1 }).main;
         html += `<div class="detail"><div>Nâng lên <b class="gold">+${plus + 1}</b>: ${Object.keys(next).map(k => `${G.statLabel(k)} ${next[k]}`).join(', ')}</div>

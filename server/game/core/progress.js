@@ -122,7 +122,7 @@ function setSchool(p, school, ev) {
   ev.push({ t: 'school', school });
 }
 
-function resetCost(p) { return 100 * p.level; }
+function resetCost(p) { return G.resetPointsCost(p.level); }
 
 function clampHpMp(p) {
   const st = G.calcStats(p, { form: !!p.formActive });

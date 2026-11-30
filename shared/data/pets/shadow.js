@@ -25,20 +25,20 @@
   function shadowLevelOf(soul) {
     return shadowTrueLv(soul);
   }
-  // Chỉ số bóng ma: lấy chỉ số HIỆN TẠI của loài quái gốc (đã gồm hạng), rồi lớn lên theo ĐƯỜNG CONG QUÁI
-  // khi bóng lên cấp (đúng cấp thu phục = đúng chỉ số quái gốc). Snapshot chỉ giữ tên/dáng/nguồn gốc.
+  // Chỉ số bóng ma: tỉ lệ SHADOW_FRAC của người chơi chuẩn cùng CẤP BÓNG (shared/balance.js), nhân hệ số hạng quái gốc
+  // (tinh anh công ×1,2 và máu trâu hơn). KHÔNG dùng nguyên công của quái: công quái được chỉnh theo máu người chơi
+  // (để quái đáng sợ), không theo công, nên làm bóng mạnh hơn chủ gấp nhiều lần. Chỉ lên cấp bóng mới mạnh thêm.
   function shadowStats(soul, player) {
     const mon = G.MONSTERS[soul.monster];
     if (!mon) return null;
     const s = soul.stats || {};
     const lv = shadowLevelOf(soul);
-    const base = G.monCurve(mon.level), now = G.monCurve(lv);
-    const grade = G.gradeOf(mon), m = SHADOW_MUL[grade] || SHADOW_MUL.normal;
+    const grade = G.gradeOf(mon), gm = G.GRADE[grade] || G.GRADE.normal, F = G.SHADOW_FRAC;
     return {
       name: s.name || mon.name, level: lv, gradeLabel: s.gradeLabel || G.monGrade(mon).label,
-      hp: Math.max(1, Math.round(G.monHp(mon) * (now.hp / base.hp) * m.hp)),
-      atk: mon.atk * (now.atk / base.atk) * m.atk,
-      def: Math.round((mon.def || 0) * (now.def / base.def) * m.def), speed: mon.speed ?? 0,
+      hp: Math.max(1, Math.round(G.ref('hp', lv) * F.hp * Math.sqrt(gm.hp))),
+      atk: G.ref('atk', lv) * F.atk * gm.atk,
+      def: Math.round(G.ref('def', lv) * F.def * gm.def), speed: mon.speed ?? 0,
       look: mon.look, map: s.map ?? null, at: s.at ?? null,
     };
   }
@@ -67,10 +67,9 @@
       const s = shadowStats(soul, player);
       if (!s) continue;
       const lv = Math.max(1, Math.min(ownerLv, s.level || 1));   // kẹp theo cấp chủ
-      const c = G.monCurve(lv);
       out.hp += s.hp * FUSION.hp;
-      out.mp += c.atk * FUSION.mp;
-      out.sta += c.def * FUSION.sta;
+      out.mp += G.ref('mp', lv) * G.SHADOW_FRAC.mp * FUSION.mp;
+      out.sta += (G.STAMINA.base + G.STAMINA.perLevel * (lv - 1)) * G.SHADOW_FRAC.sta * FUSION.sta;
       out.def += s.def * FUSION.def;
       out.count++;
     }

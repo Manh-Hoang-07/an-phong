@@ -247,8 +247,9 @@ const actions = {
     if (now - (lastPotion.get(userId) || 0) < 400) fail('Từ từ thôi!');
     lastPotion.set(userId, now);
     const st = G.calcStats(p, { form: !!p.formActive });
-    const hp = Number.isFinite(a.hp) ? a.hp : p.hp ?? st.maxHp;
-    const mp = Number.isFinite(a.mp) ? a.mp : p.mp ?? st.maxMp;
+    // Máu / MP THẬT do server giữ (cầu nối cache ghi vào p trước hành động); không tin số client gửi
+    const hp = p.hp ?? st.maxHp;
+    const mp = p.mp ?? st.maxMp;
     const healHp = (def.hp || 0) + (def.hpPct ? Math.round(st.maxHp * def.hpPct) : 0);
     p.hp = Math.min(st.maxHp, Math.round(hp + healHp));
     p.mp = Math.min(st.maxMp, Math.round(mp + (def.mp || 0)));

@@ -21,7 +21,7 @@
   for (const [slot, s] of Object.entries(PET_GEAR_SLOTS)) {
     for (const [suf, tier, refLv] of TIERS) {
       PART[`thu_${slot}_${suf}`] = {
-        name: `${s.name} ${tier}`, kind: 'pet_gear', petSlot: slot, refLv, stack: true, price: Math.round(40 * Math.pow(refLv, 1.8)),
+        name: `${s.name} ${tier}`, kind: 'pet_gear', petSlot: slot, refLv, stack: true, price: Math.round(G.goldPerKill(refLv) * G.GEAR_PRICE_KILLS * 0.8),
         desc: `Trang bị cho thú, ô ${s.name}: tăng ${s.stat}. Thú cần đạt cấp ${refLv}.`,
       };
     }

@@ -1585,14 +1585,24 @@ html.compact body.touch #party-hud .pm { padding: 2px 5px; font-size: 10.5px; }
 
 /* Chọn khu (ui/khu.js): lưới 30 ô, mỗi ô ghi số người; ô xanh = còn chỗ, đỏ = đầy, viền sáng = khu đang đứng */
 #khu-badge { font-size: 12px; font-weight: 700; color: var(--sys); padding: 0 6px; align-self: center; text-shadow: 0 1px 2px #000; }
-.khu-list { max-height: min(60vh, 420px); overflow-y: auto; }
-.khu-list { display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
-.khu-row { display: grid; grid-template-columns: 54px 1fr 42px 62px; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(6, 11, 26, 0.9); color: var(--text); cursor: pointer; text-align: left; font-size: 13px; }
-.khu-row em { font-style: normal; font-size: 11px; color: var(--muted); text-align: right; }
-.khu-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.khu-box { width: min(96vw, 460px); }
+.khu-top { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(6, 11, 26, 0.9); }
+.khu-cur { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.khu-cur b { font-size: 17px; color: var(--sys); } .khu-cur small { font-size: 11px; color: var(--muted); }
+.khu-quick { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: rgba(40, 70, 120, 0.5); color: var(--text); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.khu-quick:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Lưới 5 cột gọn: cả 30 khu hiện trong một vùng cuộn duy nhất (không có cuộn lồng nhau) */
+.khu-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.khu-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 46px; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: rgba(6, 11, 26, 0.9); color: var(--text); cursor: pointer; font-size: 12.5px; }
+.khu-cell b { font-size: 12.5px; }
+.khu-bar { align-self: stretch; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .khu-bar i { display: block; height: 100%; background: var(--ok); }
-.khu-n { font-size: 12px; text-align: right; }
-.khu-row.some { border-color: rgba(92, 242, 165, 0.5); }
-.khu-row.full { border-color: rgba(239, 83, 80, 0.6); opacity: 0.6; cursor: not-allowed; }
-.khu-row.full .khu-bar i { background: #ef5350; }
-.khu-row.cur { border-color: var(--sys); box-shadow: 0 0 10px rgba(63, 208, 255, 0.45); cursor: default; }
+.khu-n { font-size: 11px; color: var(--muted); }
+.khu-cell.some { border-color: rgba(92, 242, 165, 0.5); }
+.khu-cell.busy { border-color: rgba(255, 213, 79, 0.6); } .khu-cell.busy .khu-bar i { background: #ffd54f; }
+.khu-cell.full { border-color: rgba(239, 83, 80, 0.6); opacity: 0.6; cursor: not-allowed; } .khu-cell.full .khu-bar i { background: #ef5350; }
+.khu-cell.empty { border-color: rgba(100, 170, 255, 0.45); } .khu-cell.empty .khu-bar i { background: #64aaff; }
+.khu-cell.cur { border-color: var(--sys); box-shadow: 0 0 10px rgba(63, 208, 255, 0.45); cursor: default; }
+.khu-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+.khu-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-left: 6px; }
+.khu-legend i.empty { background: #64aaff; } .khu-legend i.some { background: var(--ok); } .khu-legend i.busy { background: #ffd54f; } .khu-legend i.full { background: #ef5350; }

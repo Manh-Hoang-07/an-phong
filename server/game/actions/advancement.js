@@ -85,7 +85,11 @@ module.exports = {
     if (!awakenOk(p, c)) fail('Ấn này chưa được mở khóa.');
     const old = G.calcStats(p, { form: !!p.formActive });
     const hr = p.hp / old.maxHp, mr = p.mp / old.maxMp;
+    // Hồi chiêu: tắt biến hình (kể cả tự hết) thì phải chờ `cd` giây của ấn mới bật lại được
+    const now = Date.now(), aw = G.AWAKENS[G.awakenTierOf(c) - 1];
+    if (!p.formActive && now < (p.formCdUntil || 0)) fail(`Biến hình đang hồi chiêu (còn ${Math.ceil((p.formCdUntil - now) / 1000)} giây).`);
     p.formActive = !p.formActive;
+    if (!p.formActive) p.formCdUntil = now + ((aw && aw.cd) || 15) * 1000;
     const st = G.calcStats(p, { form: p.formActive });
     p.hp = Math.max(1, Math.round(st.maxHp * hr));
     p.mp = Math.round(st.maxMp * mr);

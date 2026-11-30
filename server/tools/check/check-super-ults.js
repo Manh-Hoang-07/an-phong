@@ -135,7 +135,7 @@ console.log('\nF. Đường server đòi SỞ HỮU + GẮN (không tin client)'
   const fs = require('fs');
   const path = require('path');
   const root = path.join(__dirname, '..', '..', '..');
-  const rt = fs.readFileSync(path.join(root, 'server/realtime/index.js'), 'utf8');
+  const rt = fs.readFileSync(path.join(root, 'server/realtime/index.js'), 'utf8') + fs.readFileSync(path.join(root, 'server/realtime/pcombat.js'), 'utf8');   // chiến đấu nay nằm trong pcombat.js
   const cb = fs.readFileSync(path.join(root, 'server/game/actions/combat.js'), 'utf8');
   const ch = fs.readFileSync(path.join(root, 'server/game/actions/character.js'), 'utf8');
   const it = fs.readFileSync(path.join(root, 'server/game/actions/items.js'), 'utf8');

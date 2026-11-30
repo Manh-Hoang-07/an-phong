@@ -6,14 +6,16 @@
   // Nhóm chỉ số để đọc nhanh: tấn công / phòng thủ / hỗ trợ
   const STAT_GROUPS = [
     ['Chiến đấu', [['Máu', 'maxHp', '❤'], ['Năng lượng', 'maxMp', '💠'], ['Tấn công', 'atk', '⚔'], ['Phòng thủ', 'def', '🛡']]],
-    ['Chi tiết', [['Chí mạng', 'crit', '🎯', '%'], ['Sức mạnh kỹ năng', 'skillMul', '✨', 'mul'], ['Tốc độ chạy', 'speed', '👟']]],
+    ['Chi tiết', [['Chí mạng', 'crit', '🎯', '%'], ['Sát thương chí mạng', 'critDmg', '💥', '%'], ['Sức mạnh kỹ năng', 'skillMul', '✨', 'mul'], ['Tốc độ chạy', 'speed', '👟']]],
   ];
 
+  // Mô tả theo cấp hiện tại: mỗi điểm là một tỉ lệ cố định của chỉ số chuẩn (xem GameData.POINT trong balance.js)
+  const pv = (key, lv) => { const v = G.POINT[key] * G.ref(key, lv); return v >= 10 ? Math.round(v) : (Math.round(v * 10) / 10); };
   const POINTS = [
-    ['str', 'Sức mạnh', '⚔', '+2 tấn công'],
-    ['vit', 'Thể lực', '❤', '+10 máu, +0.8 phòng thủ'],
-    ['agi', 'Nhanh nhẹn', '👟', '+0.4% chí mạng, chạy nhanh hơn'],
-    ['spi', 'Tinh thần', '💠', '+6 năng lượng, +1.5% sức mạnh kỹ năng'],
+    ['str', 'Sức mạnh', '⚔', (lv) => '+' + pv('atk', lv) + ' tấn công'],
+    ['vit', 'Thể lực', '❤', (lv) => '+' + pv('hp', lv) + ' máu, +' + pv('def', lv) + ' phòng thủ'],
+    ['agi', 'Nhanh nhẹn', '👟', () => '+0.4% chí mạng, chạy nhanh hơn'],
+    ['spi', 'Tinh thần', '💠', (lv) => '+' + pv('mp', lv) + ' năng lượng, +1.5% sức mạnh kỹ năng'],
   ];
 
   function statValue(st, key, unit) {
@@ -97,9 +99,9 @@
     // ---------- Điểm tiềm năng
     const pts = `<div class="ch-group">
       <div class="ch-group-h">Điểm tiềm năng <b class="gold">${p.freePoints}</b></div>
-      <div class="ch-points">${POINTS.map(([k, name, icon, desc]) => `<div class="ch-point">
+      <div class="ch-points">${POINTS.map(([k, name, icon, descFn]) => `<div class="ch-point">
         <span class="ch-point-ic">${icon}</span>
-        <div class="ch-point-main"><b>${name} <em>${p.points[k]}</em></b><small>${desc}</small></div>
+        <div class="ch-point-main"><b>${name} <em>${p.points[k]}</em></b><small>${descFn(p.level)}</small></div>
         <div class="ch-point-btns">
           <button class="btn small" data-act="add_stat" data-stat="${k}" data-n="1" ${p.freePoints ? '' : 'disabled'}>+1</button>
           <button class="btn small" data-act="add_stat" data-stat="${k}" data-n="5" ${p.freePoints >= 5 ? '' : 'disabled'}>+5</button>

@@ -13,7 +13,7 @@
   const KIND = { story: [0.05, 60], hunt: [0.09, 110], elite: [0.13, 150], boss: [0.3, 400] };
   function rw(level, kind, items, extra) {
     const [e, g] = KIND[kind];
-    return Object.assign({ exp: Math.round(expToNext(level) * e), gold: level * g, items: items || [] }, extra || {});
+    return Object.assign({ exp: Math.round(expToNext(level) * e), gold: G.questGold(level, kind), items: items || [] }, extra || {});
   }
 
   Object.assign(G, { QUEST_REWARD_KIND: KIND, questReward: rw });

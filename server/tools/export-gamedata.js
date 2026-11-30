@@ -34,7 +34,8 @@ function stable(value) {
   return out;
 }
 
-const SECTIONS = ['SKILLS', 'ITEMS', 'SCHOOLS', 'MONSTERS', 'NPCS', 'MAPS'];
+// AWAKENS (biến hình: hệ số, drainPct, cd), WEAPON_TYPES, STAMINA, REGEN: app cần để tính chỉ số / hao hụt đúng như web
+const SECTIONS = ['SKILLS', 'ITEMS', 'SCHOOLS', 'MONSTERS', 'NPCS', 'MAPS', 'AWAKENS', 'WEAPON_TYPES', 'STAMINA', 'REGEN'];
 const data = {};
 for (const key of SECTIONS) {
   const v = G[key];
@@ -65,6 +66,49 @@ data.CONSTANTS = {
   DEF_REDUCE_MAX: G.DEF_REDUCE_MAX,
   RANK_ORDER: G.RANK_ORDER,
 };
+
+// Bảng cân bằng (shared/balance.js): app dùng để tính chỉ số nhân vật, giá trị nâng cấp, phí, thú, bóng ma.
+// Những phần tính ra sẵn theo bộ đồ (UPGRADE_PER_PLUS, STONE_MUL) để app khỏi phải port hàm setStep / gearBudget.
+const setLv = (set) => set * 10 - 5;
+data.BALANCE = {
+  REF: G.REF, KNOB: G.KNOB, GRADE: G.GRADE, FINAL: G.FINAL, EXP_POW: G.EXP_POW,
+  BASE_FRAC: G.BASE_FRAC, POINT: G.POINT, GEAR_FRAC: G.GEAR_FRAC, GEAR_CRIT_MUL: G.GEAR_CRIT_MUL,
+  UPGRADE_PER_PLUS: Array.from({ length: 10 }, (_, i) => G.upgradePerPlus(setLv(i + 1))),   // theo bộ đồ 1..10
+  STONE_MUL: Array.from({ length: 10 }, (_, i) => G.stoneMul(setLv(i + 1))),
+  UPGRADE_MAX: G.UPGRADE_MAX, UPGRADE_RATES: G.UPGRADE_RATES, UPGRADE_KILLS: G.UPGRADE_KILLS, UPGRADE_FAIL_FACTOR: G.UPGRADE_FAIL_FACTOR,
+  QUALITY_MUL: G.QUALITY_MUL,
+  GOLD: G.GOLD, STONE_VALUE: G.STONE_VALUE, STONE_DROP: G.STONE_DROP,
+  PET_CURVE: G.PET_CURVE, PET_FRAC: G.PET_FRAC, COMPANION_FRAC: G.COMPANION_FRAC, SHADOW_FRAC: G.SHADOW_FRAC,
+  SUMMONS: G.SUMMONS, MOUNTS: G.MOUNTS, SUMMON_SKILLS: G.SUMMON_SKILLS,
+  GRADE_RAMP: G.GRADE_RAMP, EVOLUTION_MUL: G.EVOLUTION_MUL, COMPANION_EXP: G.COMPANION_EXP,
+  RESET_KILLS: 50, TELEPORT_KILLS: 8,
+};
+data.CONSTANTS.CRIT_BASE = { normal: 1.6, cung_thu: 1.8, sat_thu_first_after_dash: 2.5 };   // hệ số chí mạng cơ bản; cộng thêm critDmg/100
+data.CONSTANTS.CRIT_CAP = 60;
+data.CONSTANTS.CRIT_DMG_CAP = 120;
+
+// Bộ kiểm thử vàng: đầu vào (nhân vật + đồ) và chỉ số server tính. App dựng lại calcStats bằng GDScript rồi so khớp các giá trị này.
+const SAMPLE_CLASSES = ['kiem_si', 'cung_thu', 'phap_su', 'sat_thu', 'tanker', 'tri_lieu_su', 'trieu_hoi_su', 'kiem_thanh'];
+data.GOLDEN = [];
+for (const school of SAMPLE_CLASSES) {
+  for (const L of [5, 30, 60, 100]) {
+    const pl = G.newPlayer('golden'); pl.level = L; pl.school = school;
+    pl.points = { str: 10 + L, vit: 10 + L, agi: 5 + Math.floor(L / 2), spi: 5 + Math.floor(L / 3) };
+    const wt = G.classWeapon(school);
+    for (const slot of G.SLOTS) {
+      let best = null;
+      for (const [id, d] of Object.entries(G.ITEMS)) {
+        if (d.slot !== slot || d.desc || d.fx || (d.level || 1) > L) continue;
+        if (slot === 'weapon' && d.wtype !== wt) continue;
+        if (!best || d.level > best.level) best = { id, level: d.level };
+      }
+      pl.equip[slot] = best ? { id: best.id, q: 3, plus: 6, roll: 1, aff: [['critdmg', 10, 0.5]] } : null;
+    }
+    const st = G.calcStats(pl, { form: false });
+    data.GOLDEN.push({ school, level: L, points: pl.points, equip: pl.equip,
+      expect: { maxHp: st.maxHp, maxMp: st.maxMp, atk: st.atk, def: st.def, crit: st.crit, critDmg: st.critDmg, skillMul: Math.round(st.skillMul * 1e4) / 1e4, speed: st.speed } });
+  }
+}
 
 // Hash chỉ tính trên dữ liệu + hằng số (không tính version/time để so sánh được với server).
 const dataHash = crypto.createHash('sha256')

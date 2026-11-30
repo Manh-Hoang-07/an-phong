@@ -38,7 +38,7 @@
   // Phần thưởng mỗi nhiệm vụ ngày theo cấp nhân vật (mapId: bảng của làng nào; bỏ trống = không nhân hệ số)
   function dailyReward(level, mapId) {
     const k = mapId ? villageRewardMult(mapId) : 1;
-    return { exp: Math.round(expToNext(level) * 0.22 * k), gold: Math.round(40 * level * k), stones: 1 };
+    return { exp: Math.round(expToNext(level) * 0.22 * k), gold: Math.round(G.goldPerKill(level) * G.DAILY_GOLD_KILLS * k), stones: 1 };
   }
 
   // Tuần ISO theo giờ Việt Nam, dạng 2026-W45
@@ -56,8 +56,8 @@
     const st = (n) => Math.max(1, Math.round(n * k));
     // Sách kỹ năng: mỗi tuần đúng WEEKLY_BOOKS cuốn, chỉ ở mốc hạ trùm (mốc diệt quái không có sách).
     return {
-      kills: { exp: Math.round(expToNext(level) * 0.5 * k), gold: Math.round(100 * level * k), stones: st(8) },
-      bosses: { exp: Math.round(expToNext(level) * 0.6 * k), gold: Math.round(150 * level * k), stones: st(3),
+      kills: { exp: Math.round(expToNext(level) * 0.5 * k), gold: Math.round(G.goldPerKill(level) * G.WEEKLY_GOLD_KILLS.kills * k), stones: st(8) },
+      bosses: { exp: Math.round(expToNext(level) * 0.6 * k), gold: Math.round(G.goldPerKill(level) * G.WEEKLY_GOLD_KILLS.bosses * k), stones: st(3),
         items: [['sach_ky_nang', G.WEEKLY_BOOKS]] },
     };
   }

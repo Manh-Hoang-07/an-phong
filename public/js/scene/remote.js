@@ -27,6 +27,12 @@ WorldScene.mix(class WorldRemote {
     UI.setMapCount(1);
   }
 
+  // Quái đang chỉ định TAY (server cho thú / bóng ma nhắm theo): uid, hoặc -1 nếu không có
+  netTargetUid() {
+    const t = this.targetManual ? this.targetMob() : null;
+    return t && t.net && t.alive ? t.uid : -1;
+  }
+
   // Hoạt ảnh của mình, gửi cho người khác
   netAnim(time) {
     if (this.dead) return 'dead';
@@ -39,13 +45,14 @@ WorldScene.mix(class WorldRemote {
   netSendPos() {
     if (!this.player || this.changing || !this.sys.isActive()) return;
     // Gói đầu tiên của cảnh mới xin vào lại phòng (có thể vẫn cùng bản đồ, vd. hồi sinh)
-    if (Realtime.sendPos(this.mapId, this.player.x, this.player.y, this.facing < 0 ? -1 : 1, this.netAnim(this.time.now), this.netEnter, Math.max(0, Math.min(100, Math.round(App.hp / (App.stats.maxHp || 1) * 100))))) this.netEnter = false;
+    if (Realtime.sendPos(this.mapId, this.player.x, this.player.y, this.facing < 0 ? -1 : 1, this.netAnim(this.time.now), this.netEnter, Math.max(0, Math.min(100, Math.round(App.hp / (App.stats.maxHp || 1) * 100)), this.netTargetUid()))) this.netEnter = false;
   }
 
   // ---- Tin từ server
   onNet(m) {
     if (!this.remotes || !this.sys.isActive()) return;
     if (MOB_MSGS.has(m.t)) { if (this.netMobs) this.onMobNet(m); return; }
+    if (window.SV_MSGS && window.SV_MSGS.has(m.t)) { if (this.netMobs) this.onSvCombat(m); return; }
     if (m.t === 'offline' && this.netMobs) UI.log('[Hệ thống] Mất kết nối máy chủ, quái tạm dừng. Đang thử nối lại...', '#ffb74d', 8000);
     // Kết nối được lại khi đang chơi chế độ riêng lẻ: dựng lại cảnh để chuyển sang quái do server quản lý
     if (m.t === 'hello' && this.netMobs === false && !this.dead && !this.switching) {

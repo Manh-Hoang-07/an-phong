@@ -28,6 +28,22 @@
   for (const part of Object.values(G.ITEM_PARTS || {})) Object.assign(ITEMS, part);
   delete G.ITEM_PARTS;
 
+  // ---------------------------------------------------------------- Chỉ số trang bị sinh từ shared/balance.js
+  // Mọi món trang bị thường (không có mô tả riêng / hiệu ứng độc nhất) lấy atk / def / hp / mp từ ngân sách của bộ
+  // (G.gearStatsFor). Chí mạng và các chỉ số khác giữ nguyên như khai báo. Sửa độ mạnh trang bị ở balance.js.
+  for (const def of Object.values(ITEMS)) {
+    if (!def.slot || def.desc || def.fx || !G.GEAR_SHARE[def.slot]) continue;
+    if (def.slot === 'weapon' && !['kiem', 'cung', 'truong'].includes(def.wtype)) continue;
+    const gen = G.gearStatsFor(def.slot, def.level || 1, def.wtype);
+    const out = {};
+    for (const k of ['atk', 'def', 'hp', 'mp']) if (gen[k]) out[k] = gen[k];
+    for (const k in def.stats || {}) if (!['atk', 'def', 'hp', 'mp'].includes(k)) out[k] = k === 'crit' ? Math.max(1, Math.round(def.stats[k] * G.GEAR_CRIT_MUL)) : def.stats[k];
+    def.stats = out;
+    def.price = G.gearPrice(def.slot, def.level || 1);
+  }
+  // Đá cường hóa: giá ở tiệm theo cấp người chơi (xem G.shopPrice / balance.js stoneShopPrice)
+  for (const id of Object.keys(G.STONE_VALUE)) if (ITEMS[id]) ITEMS[id].stoneId = id;
+
   // ---------------------------------------------------------------- Vũ khí riêng từng class
   // Kiếm (Kiếm Sĩ), Cung (Cung Thủ), Trượng (Pháp Sư) viết tay ở trên. 5 loại còn lại tạo tự động cho đủ 11 bậc,
   // cùng cấp / giá / phẩm chất tối thiểu với kiếm hoặc trượng cùng bậc, chỉ số chỉnh theo lối chơi của class.

@@ -6,7 +6,8 @@
  * Chạy thẳng ba hàm thật trong public/js/scene/player.js: regen(), staminaTick(), formTick().
  * Nạp file đó vào một lớp giả (chỉ cần WorldScene.mix + vài hàm phụ), rồi mô phỏng từng giây.
  *
- * Luật mong muốn (theo yêu cầu): thực nhận = hồi − hao.
+ * Luật mong muốn (theo yêu cầu): thực nhận = hồi − hao. Hao năng lượng = max(drain, drainPct% MP tối đa) của ấn
+ * (các kịch bản dùng maxMp nhỏ để hao năng lượng = drain phẳng, riêng kịch bản 3 kiểm hao theo %).
  *   Ví dụ hồi 5 thể lực/giây mà ấn hao 1 → còn 4 thể lực/giây.
  *
  * Lưu ý: giây ĐẦU của biến hình là giai đoạn khởi động của bộ đếm trừ (formDrainAcc bắt đầu từ 0),
@@ -28,7 +29,7 @@ function ok(cond, label, extra) {
 const near = (a, b, eps = 0.05) => Math.abs(a - b) <= eps;
 
 // ---- Dựng môi trường giả để chạy đúng mã thật của player.js
-function buildScene({ awakenTier = 1, mp, sta, maxMp = 1000, maxSta = 1000, passive = null } = {}) {
+function buildScene({ awakenTier = 1, mp, sta, maxMp = 200, maxSta = 1000, passive = null } = {}) {
   const G = require(path.join(ROOT, 'shared'));
   const parts = [];
   const sandbox = {
@@ -94,7 +95,7 @@ const steady = (snap) => snap[snap.length - 1];
 
 console.log('1. Đúng ví dụ của người dùng: hồi 5 thể lực/giây, Ấn I hao 1 → còn 4');
 {
-  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 500, sta: 500 });
+  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 150, sta: 500 });
   G.STAMINA.regen = 5;
   G.REGEN.mp = 5;
   G.REGEN.hp = 0;
@@ -108,7 +109,7 @@ console.log('1. Đúng ví dụ của người dùng: hồi 5 thể lực/giây,
 
 console.log('\n2. Ấn I mặc định game: hồi nhiều hơn hao → cả hai vẫn tăng');
 {
-  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 500, sta: 500 });
+  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 150, sta: 500 });
   G.STAMINA.regen = 12;   // mặc định trong game
   const snap = run(scene, App, 4);
   const s = steady(snap);
@@ -127,12 +128,13 @@ console.log('\n3. Ấn V hao nhiều hơn hồi → vẫn tụt, nhưng chậm h
   const s = steady(snap);
   console.log(`  mỗi giây: thể lực ${snap.map((x) => x.dSta.toFixed(2)).join(', ')} | năng lượng ${snap.map((x) => x.dMp.toFixed(2)).join(', ')}`);
   ok(near(s.dSta, -3), 'thể lực −3/giây (hao 5 − hồi 2), trước đây là −5', s.dSta.toFixed(3));
-  ok(near(s.dMp, -2.5), 'năng lượng −2,5/giây (hao 5 − hồi 2,5), trước đây là −5', s.dMp.toFixed(3));
+  // Ấn V hao 1,3% × 500 = 6,5 → 7 năng lượng/giây (drainPct), hồi 2,5 → −4,5
+  ok(near(s.dMp, -4.5), 'năng lượng −4,5/giây (hao 7 theo % MP tối đa − hồi 2,5)', s.dMp.toFixed(3));
 }
 
 console.log('\n4. Đang giao chiến: vẫn hồi, chỉ chậm hơn (activeMul 0.3)');
 {
-  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 500, sta: 500 });
+  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 150, sta: 500 });
   G.STAMINA.regen = 5;
   G.REGEN.mp = 5;
   const snap = run(scene, App, 4, { fighting: true });
@@ -165,7 +167,7 @@ console.log('\n6. Cạn nhưng hồi đủ bù → KHÔNG kết thúc (điểm q
 
 console.log('\n7. Dạng thường (không biến hình): máu vẫn hồi như cũ');
 {
-  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 500, sta: 500 });
+  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 150, sta: 500 });
   App.form = false;
   G.REGEN.hp = 1;
   const hp0 = App.hp;
@@ -175,7 +177,7 @@ console.log('\n7. Dạng thường (không biến hình): máu vẫn hồi như 
 
 console.log('\n8. Đang biến hình: máu VẪN hồi y như bình thường');
 {
-  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 500, sta: 500 });
+  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 150, sta: 500 });
   App.form = true;
   G.REGEN.hp = 5;
   const hp0 = App.hp;
@@ -187,12 +189,12 @@ console.log('\n8. Đang biến hình: máu VẪN hồi y như bình thường');
 
 console.log('\n8b. Mức hồi máu khi biến hình = mức hồi dạng thường (so sánh trực tiếp)');
 {
-  const a = buildScene({ awakenTier: 1, mp: 500, sta: 500 });
+  const a = buildScene({ awakenTier: 1, mp: 150, sta: 500 });
   a.App.form = false; a.G.REGEN.hp = 1;
   const hpA0 = a.App.hp; a.scene.regen();
   const normal = a.App.hp - hpA0;
 
-  const b = buildScene({ awakenTier: 3, mp: 500, sta: 500 });
+  const b = buildScene({ awakenTier: 3, mp: 150, sta: 500 });
   b.App.form = true; b.G.REGEN.hp = 1;
   const hpB0 = b.App.hp; b.scene.regen();
   const form = b.App.hp - hpB0;
@@ -203,13 +205,13 @@ console.log('\n8b. Mức hồi máu khi biến hình = mức hồi dạng thư�
 
 console.log('\n9. Pháp Sư (nội tại Dòng Chảy): cộng thêm 0,5% MP mỗi giây, vẫn trừ hao');
 {
-  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 500, sta: 500, passive: 'phap_su' });
+  const { scene, App, G } = buildScene({ awakenTier: 1, mp: 500, sta: 500, maxMp: 1000, passive: 'phap_su' });
   G.STAMINA.regen = 12;
   const snap = run(scene, App, 4);
   const s = steady(snap);
   console.log(`  năng lượng mỗi giây: ${snap.map((x) => x.dMp.toFixed(2)).join(', ')}`);
-  // Dòng Chảy 5 + hồi ngoài giao chiến 5 = 10, trừ hao 1 → +9
-  ok(near(s.dMp, 9), 'năng lượng +9/giây (5 Dòng Chảy + 5 hồi − 1 hao)', s.dMp.toFixed(3));
+  // Dòng Chảy 5 + hồi ngoài giao chiến 5 = 10, trừ hao 0,5% × 1000 = 5 → +5
+  ok(near(s.dMp, 5), 'năng lượng +5/giây (5 Dòng Chảy + 5 hồi − 5 hao theo % MP tối đa)', s.dMp.toFixed(3));
 }
 
 console.log(`\n${fails ? '✗' : '✓'} ${checks - fails}/${checks} kiểm tra đạt.`);

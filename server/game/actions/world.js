@@ -42,9 +42,8 @@ const actions = {
     // Đã lưu được vị trí đứng thật thì cờ `arrive` (điểm tới của lần đổi bản đồ) hết hiệu lực.
     // Không xoá thì lần sau vào game client thấy arrive và ném nhân vật về cổng, bỏ qua x/y vừa lưu.
     if (p.x != null && p.y != null) p.arrive = null;
-    if (Number.isFinite(a.hp)) p.hp = Math.max(1, Math.min(st.maxHp, Math.round(a.hp)));
-    if (Number.isFinite(a.mp)) p.mp = Math.max(0, Math.min(st.maxMp, Math.round(a.mp)));
-    if (p.mounts && Array.isArray(p.mounts.summoned) && a.pets && typeof a.pets === 'object') {
+    // Máu / MP / thể lực / thú / linh thú do SERVER giữ (realtime/cstate.js, assist.js): không nhận số từ client nữa.
+    if (false && p.mounts && Array.isArray(p.mounts.summoned) && a.pets && typeof a.pets === 'object') {
       for (const id of p.mounts.summoned) {
         const ps = G.companionStats(p, id);
         const incoming = a.pets[id];
@@ -55,7 +54,7 @@ const actions = {
       }
       if (p.mounts.active) p.pet = p.pets[p.mounts.active];
     }
-    if (p.summons && p.summons.enabled && a.summons && typeof a.summons === 'object') {
+    if (false && p.summons && p.summons.enabled && a.summons && typeof a.summons === 'object') {
       for (const id of Object.keys(G.SUMMONS)) {
         const incoming = a.summons[id];
         if (!incoming || typeof incoming !== 'object') continue;
@@ -95,7 +94,7 @@ const actions = {
     const req = G.MAPS[to].require;
     if (req && !G.questDone(p, req)) fail('Chưa đủ điều kiện vào Tân Đô này.');
     // Về Hiệp Hội miễn phí: nhiệm vụ của Hội trưởng Khải và các phụ tuyến chỉ nhận / trả ở đó
-    const fee = G.teleportFee(to);
+    const fee = G.teleportFee(to, p.level);
     if (p.gold < fee) fail('Không đủ xu (cần ' + fmt(fee) + ' xu).');
     if (Number.isFinite(a.hp)) actions.save(p, { map: p.map, hp: a.hp, mp: a.mp, pets: a.pets });
     p.gold -= fee;
@@ -131,7 +130,9 @@ const actions = {
     ev.push({ t: 'msg', text: `Đã lưu điểm hồi sinh tại ${G.MAPS[p.map].name}.`, color: '#a5d6a7' });
   },
 
-  die(p, a, ev) {
+  die(p, a, ev, userId) {
+    // Chỉ chết được khi SERVER đã xác nhận gục (trước đây client gọi `die` bất cứ lúc nào để dịch chuyển về làng miễn phí)
+    if (userId !== undefined && !require('../../realtime/cstate').isDead(userId)) fail('Bạn chưa gục.');
     const lose = Math.floor(G.expToNext(p.level) * 0.05);
     p.exp = Math.max(0, p.exp - lose);
     p.formActive = false;

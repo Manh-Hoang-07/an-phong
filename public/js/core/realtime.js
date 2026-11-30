@@ -2,7 +2,7 @@
 /* Kết nối thời gian thực (WebSocket /ws): thấy người chơi khác cùng bản đồ và chat.
  * Server: server/realtime/index.js. Mất kết nối thì tự nối lại; game vẫn chơi bình thường khi không có realtime. */
 const Realtime = (() => {
-  let ws = null, myId = null, retry = 0, timer = null, running = false, channel = 1;
+  let ws = null, myId = null, retry = 0, timer = null, running = false, channel = 1, combat = 0;
   let sent = { map: null, x: 0, y: 0, f: 0, a: '', at: 0 };
   const listeners = new Set();   // cảnh game đang nghe (App.scene)
   const helloWaiters = [];
@@ -16,7 +16,7 @@ const Realtime = (() => {
     ws = s;
     s.onopen = () => { retry = 0; sent.map = null; };   // vào lại phòng ở gói vị trí kế tiếp
     const dispatch = (m) => {
-      if (m.t === 'hello') { myId = m.id; if (window.Chat) Chat.onOnline(true); helloWaiters.splice(0).forEach((fn) => fn()); }
+      if (m.t === 'hello') { myId = m.id; combat = m.combat | 0; if (window.Chat) Chat.onOnline(true); helloWaiters.splice(0).forEach((fn) => fn()); }
       else if (m.t === 'room') channel = m.ch || 1;
       for (const fn of listeners) { try { fn(m); } catch (e) { console.error(e); } }
       if (window.Chat) Chat.onMessage(m);
@@ -30,7 +30,7 @@ const Realtime = (() => {
     };
     s.onclose = (ev) => {
       if (ws === s) ws = null;
-      myId = null;
+      myId = null; combat = 0;
       for (const fn of listeners) { try { fn({ t: 'offline' }); } catch (e) { console.error(e); } }
       if (window.Social) Social.onMessage({ t: 'offline' });
       if (window.Chat) Chat.onOnline(false);
@@ -55,16 +55,17 @@ const Realtime = (() => {
 
   // Gửi vị trí: có thay đổi thì gửi ngay, đứng yên thì 1 giây một lần (để server biết còn sống)
   // enter = true: cảnh mới vừa dựng, xin server gửi lại danh sách người trong phòng
-  function sendPos(map, x, y, f, a, enter, h) {
+  function sendPos(map, x, y, f, a, enter, h, tg) {
     x = Math.round(x); y = Math.round(y);
     const now = Date.now();
-    const same = sent.map === map && sent.x === x && sent.y === y && sent.f === f && sent.a === a && sent.h === h;
+    const same = sent.map === map && sent.x === x && sent.y === y && sent.f === f && sent.a === a && sent.h === h && sent.tg === tg;
     if (same && !enter && now - sent.at < 1000) return false;
     const msg = { t: 'pos', map, x, y, f, a };
     if (h != null) msg.h = h;   // % máu, chỉ để hiện trong đội
+    if (tg != null) msg.tg = tg;   // uid quái đang chỉ định tay (âm = không); thú / bóng ma của server nhắm theo đó
     if (enter) msg.r = 1;
     if (!send(msg)) return false;
-    sent = { map, x, y, f, a, h, at: now };
+    sent = { map, x, y, f, a, h, tg, at: now };
     return true;
   }
 
@@ -76,6 +77,7 @@ const Realtime = (() => {
     ready(ms) { return new Promise((res) => { if (ws && ws.readyState === 1 && myId) return res(); helloWaiters.push(res); setTimeout(res, ms); }); },
     get myId() { return myId; },
     get channel() { return channel; },
+    get combat() { return combat; },   // 2 = chiến đấu do server tính
     get online() { return !!(ws && ws.readyState === 1); },
     listen(fn) { listeners.add(fn); },
     unlisten(fn) { listeners.delete(fn); },

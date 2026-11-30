@@ -19,7 +19,7 @@
   const TELEPORT_FEE = 300;   // phí Trạm dịch chuyển giữa các làng (cố định, không theo cấp)
 
   // Phí tới làng `to`: về Hiệp Hội (làng khởi đầu) miễn phí vì nhiệm vụ Hội trưởng Khải và phụ tuyến chỉ nhận / trả ở đó
-  const teleportFee = (to) => (to === G.START_MAP ? 0 : TELEPORT_FEE);
+  const teleportFee = (to, level) => (to === G.START_MAP ? 0 : G.teleportCost(level || 1));
 
 
   Object.assign(G, { MAPS, NEW_PLAYER_MAP, VILLAGES, TELEPORT_FEE, teleportFee });

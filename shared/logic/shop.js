@@ -112,7 +112,9 @@
     });
   }
   function shopPrice(player, def, qty = 1) {
-    return Math.max(1, Math.round(def.price * qty * (1 - (player.shopDiscount || 0))));
+    // Đá cường hóa: giá theo cấp người chơi (balance.js), không cố định
+    const base = def.stoneId ? G.stoneShopPrice(def.stoneId, player.level) : def.price;
+    return Math.max(1, Math.round(base * qty * (1 - (player.shopDiscount || 0))));
   }
 
   Object.assign(G, { shopItems, shopPrice, ngocShopItems, ngocPrice, ngocShopGroups, skillBookIds, bookFits, bookLine });

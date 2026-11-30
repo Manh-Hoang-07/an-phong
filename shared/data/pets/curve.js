@@ -2,15 +2,14 @@
  * Đường cong chỉ số thú / linh thú theo CẤP CỦA THÚ.
  *
  * Thú ĐỘC LẬP với chủ: chỉ số chỉ phụ thuộc cấp của thú (cấp thú vẫn bị kẹp tối đa bằng cấp chủ),
- * không cộng gì từ chỉ số chủ. Mốc đặt khoảng 50% máu / 35% công / 45% giáp của người chơi cùng cấp.
+ * không cộng gì từ chỉ số chủ. Bằng PET_FRAC (40% máu / 35% công / 50% giáp) của người chơi chuẩn cùng cấp.
  */
 (function (G) {
   'use strict';
 
-  const PET_CURVE = {
-    hp: [[1, 100], [10, 650], [20, 1150], [30, 1900], [40, 2600], [50, 4000], [60, 4800], [70, 5700], [80, 6600], [90, 7500], [100, 8500]],
-    atk: [[1, 9], [10, 48], [20, 95], [30, 150], [40, 200], [50, 290], [60, 330], [70, 390], [80, 435], [90, 480], [100, 530]],
-    def: [[1, 5], [10, 40], [20, 76], [30, 122], [40, 185], [50, 270], [60, 390], [70, 460], [80, 530], [90, 615], [100, 700]],
-  };
+  // Sinh từ người chơi chuẩn (shared/balance.js): PET_FRAC × REF cùng cấp. Muốn thú mạnh / yếu hơn: sửa PET_FRAC.
+  const POINTS = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  const PET_CURVE = {};
+  for (const k of ['hp', 'atk', 'def']) PET_CURVE[k] = POINTS.map(L => [L, Math.round(G.ref(k, L) * G.PET_FRAC[k])]);
   Object.assign(G, { PET_CURVE });
 })(typeof module === 'object' && module.exports ? require('../../core') : self.GameData);

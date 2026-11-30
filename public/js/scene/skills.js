@@ -56,6 +56,7 @@ WorldScene.mix(class WorldSkills {
   hasPassive(id) { this.fxCache(); return this._passives.has(id); }
   // Hồi máu từ kỹ năng: theo % máu tối đa của kỹ năng (không nhân sức mạnh kỹ năng / SPI); nội tại "Sinh Lực" của Trị Liệu Sư: +20% lượng hồi
   skillHeal(ratio) {
+    if (this.serverCombat()) return;   // server hồi máu và gửi pheal
     const boost = this.hasPassive('tri_lieu_su') ? 1.2 : 1;
     const amount = Math.round(App.stats.maxHp * ratio * boost);
     App.hp = Math.min(App.stats.maxHp, App.hp + amount);
@@ -175,6 +176,7 @@ WorldScene.mix(class WorldSkills {
     }
     const spend = Math.floor(App.mp || 0);
     if (spend < 50) { UI.log('Cần ít nhất 50 năng lượng để giải phóng.', '#64b5f6'); return; }
+    Realtime.send({ t: 'cast', id });   // server đốt MP thật và tính sát thương theo đó: phải tới TRƯỚC các đòn
     const sta = this.skillStaminaCost(sk);
     if (!this.canSpendStamina(sta)) return;
     this.spendStamina(sta);
@@ -208,10 +210,7 @@ WorldScene.mix(class WorldSkills {
     } });
     this.floatText(pl.x, pl.y - 78, `-${Math.round(spend)} MP`, '#64b5f6', 15);
     this.hitCircle(pl.x, pl.y, sk.radius || 300, mult, { sk: 1, superUlt: 1, id, knock: 260 });
-    // Server kiểm lại class / đã học / hồi chiêu / MP rồi mới ghi p.mp = 0 và p.mpLock.
-    // Gói `cast` mở cửa sổ đòn cho onHit (đòn k=3 ở trên phải có cast hợp lệ).
-    Realtime.send({ t: 'cast', id });
-    Realtime.send({ t: 'manaburst' });
+    // (gói cast đã gửi ở trên; server không còn cần gói manaburst riêng)
   }
 
   // Chết vì cái giá của Lấy Mạng Đổi Mạng.
@@ -262,6 +261,7 @@ WorldScene.mix(class WorldSkills {
     const cdMs = sk.cd * 1000 * (1 - (App.stats.cdr || 0) / 100);
     this.cooldowns[id] = time + cdMs;
     this.cooldownLen[id] = cdMs;
+    Realtime.send({ t: 'cast', id });   // server trừ MP / thể lực, bật Ý Chí Bất Diệt, phong ấn: phải tới TRƯỚC các đòn
     const pl = this.player, f = this.facing;
     const pw = sk.power * App.stats.skillMul;
     this.floatText(pl.x, pl.y - 52, sk.name, '#b388ff', 19);
@@ -281,13 +281,13 @@ WorldScene.mix(class WorldSkills {
       g.lineStyle(5, 0xe1d4ff, 1 - t / 27).strokeCircle(pl.x, pl.y, r);
       if (t >= 27) g.destroy();
     } });
-    this.hitCircle(pl.x, pl.y, sk.radius, pw, { sk: 1, superUlt: 1, id, knock: 300 });
+    this.hitCircle(pl.x, pl.y, sk.radius, pw, { sk: 1, superUlt: 1, id, knock: 300, w: 'p' });
     // --- 2. Thiên Địa Chấn Động: nổ lan quanh người
     const chung1 = GameData.skillAt('ulChung1', 10);
     this.time.delayedCall(90, () => {
       if (!this.sys || !this.sys.isActive()) return;
       const p1 = chung1.power * App.stats.skillMul;
-      this.hitCircle(pl.x, pl.y, chung1.radius, p1, { sk: 1, superUlt: 1, id, knock: 260 });
+      this.hitCircle(pl.x, pl.y, chung1.radius, p1, { sk: 1, superUlt: 1, id, knock: 260, w: 'c1' });
       this.ringFx(pl.x, pl.y, 0xff7043, 3);
     });
     // --- 3. Hư Không Tuyệt Trảm: ba nhát chém hư không đánh xuống phía trước
@@ -301,7 +301,7 @@ WorldScene.mix(class WorldSkills {
         this.time.delayedCall(280, () => {
           if (!this.sys || !this.sys.isActive()) return;
           this.cameras.main.shake(180, 0.010);
-          this.hitCircle(x, gy - 30, chung3.radius, chung3.power * App.stats.skillMul, { sk: 1, superUlt: 1, id, knock: 300 });
+          this.hitCircle(x, gy - 30, chung3.radius, chung3.power * App.stats.skillMul, { sk: 1, superUlt: 1, id, knock: 300, w: 'c3' });
         });
       });
     }
@@ -316,8 +316,6 @@ WorldScene.mix(class WorldSkills {
     this.skillLockUntil = time + (sk.lockSec || 60) * 1000;
     this.floatText(pl.x, pl.y - 100, `🔒 Phong ấn ${sk.lockSec || 60}s`, '#bdbdbd', 15);
     // Server giữ mốc phong ấn (p.skillLock) và hồi chiêu — client không được quyết.
-    // `cast` mở cửa sổ đòn cho onHit (các đòn k=3 ở trên phải có cast hợp lệ).
-    Realtime.send({ t: 'cast', id });
     Realtime.send({ t: 'allin' });
   }
 
@@ -448,7 +446,7 @@ WorldScene.mix(class WorldSkills {
           if (sk.after) {
             this.time.delayedCall(180, () => {
               this.sfx?.('dashEnd', id, sk, a, b, true);
-              this.hitBox((a + b) / 2, pl.y, b - a + 50, 64, sk.after * App.stats.skillMul, fx({ sk: 1 }));
+              this.hitBox((a + b) / 2, pl.y, b - a + 50, 64, sk.after * App.stats.skillMul, fx({ sk: 1, w: 'a' }));
             });
           }
         });
@@ -470,7 +468,7 @@ WorldScene.mix(class WorldSkills {
             // làm chậm / đóng băng / xuyên giáp thì mọi nhát đều ăn.
             const hitFx = fx(isLast ? { sk: 1 } : { knock: 0, stun: 0, sk: 1 });
             this.hitBox(pl.x + this.facing * sk.range / 2, pl.y, sk.range, 70,
-              fin ? sk.finisher * App.stats.skillMul : pw, { ...hitFx, only: this.targetMob() });
+              fin ? sk.finisher * App.stats.skillMul : pw, { ...hitFx, only: this.targetMob(), w: fin ? 'f' : isLast ? 'l' : 'p' });
             if (fin) { this.cameras.main.shake(120, 0.006); this.hitstop(40); }
           });
         }

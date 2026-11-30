@@ -2,7 +2,7 @@
 /* Luật chơi phía server · Hành động thợ rèn: nâng cấp, tẩy luyện, phân rã. */
 const G = require('../../../shared');
 const { fail } = require('../core/util');
-const { countItem, addItem, removeItem, bagEntry, reforgeCost, salvageStones } = require('../core/inventory');
+const { addItem, bagEntry, reforgeCost, salvageStones, spendStones } = require('../core/inventory');
 const { clampHpMp } = require('../core/progress');
 const { roleHere } = require('../core/quests');
 
@@ -17,11 +17,11 @@ const actions = {
     if (!def.slot) fail('Chỉ nâng cấp được trang bị.');
     const plus = target.plus || 0;
     if (plus >= G.UPGRADE_MAX) fail(`Đã đạt tối đa +${G.UPGRADE_MAX}.`);
-    const cost = G.upgradeCost(plus);
+    const cost = G.upgradeCost(plus, def.level);
     if (p.gold < cost.gold) fail('Không đủ xu.');
-    if (countItem(p, 'da_cuong_hoa') < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
+    if (G.stoneTotal(p) < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
     p.gold -= cost.gold;
-    removeItem(p, 'da_cuong_hoa', cost.stones);
+    spendStones(p, cost.stones);
     if (Math.random() < G.UPGRADE_RATES[plus]) {
       target.plus = plus + 1;
       ev.push({ t: 'upgrade', ok: true, plus: target.plus });
@@ -48,9 +48,9 @@ const actions = {
     if (target.q < 2) fail('Đồ thường không có dòng phụ để tẩy luyện.');
     const cost = reforgeCost(target);
     if (p.gold < cost.gold) fail('Không đủ xu.');
-    if (countItem(p, 'da_cuong_hoa') < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
+    if (G.stoneTotal(p) < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
     p.gold -= cost.gold;
-    removeItem(p, 'da_cuong_hoa', cost.stones);
+    spendStones(p, cost.stones);
     target.aff = G.rollAffixes(def, target.q, target.aff.length || G.QUALITY_AFFIX[target.q]);
     clampHpMp(p);
     ev.push({ t: 'msg', text: `Tẩy luyện xong ${def.name}: ${target.aff.map(([k, v]) => `${G.statLabel(k)} +${v}${G.statUnit(k)}`).join(', ')}`, color: '#ce93d8' });
@@ -80,9 +80,9 @@ const actions = {
     const cost = G.repairCost(target);
     if (!cost) fail(G.durInfinite(def) ? 'Món này không bao giờ hao mòn.' : 'Món này còn nguyên độ bền.');
     if (p.gold < cost.gold) fail('Không đủ xu.');
-    if (countItem(p, 'da_cuong_hoa') < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
+    if (G.stoneTotal(p) < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
     p.gold -= cost.gold;
-    removeItem(p, 'da_cuong_hoa', cost.stones);
+    spendStones(p, cost.stones);
     G.repairFull(target);
     clampHpMp(p);
     ev.push({ t: 'msg', text: `Đã sửa ${def.name} về 100% (-${cost.gold} xu, -${cost.stones} đá).`, color: '#69f0ae' });
@@ -96,9 +96,9 @@ const actions = {
       const it = p.equip[slot];
       const cost = it && G.repairCost(it);
       if (!cost) continue;
-      if (p.gold < cost.gold || countItem(p, 'da_cuong_hoa') < cost.stones) { skipped++; continue; }
+      if (p.gold < cost.gold || G.stoneTotal(p) < cost.stones) { skipped++; continue; }
       p.gold -= cost.gold;
-      removeItem(p, 'da_cuong_hoa', cost.stones);
+      spendStones(p, cost.stones);
       G.repairFull(it);
       n++; gold += cost.gold; stones += cost.stones;
     }
@@ -123,9 +123,9 @@ const actions = {
     if (pf < G.PERFECT_MIN) fail(`Cần độ hoàn hảo ${G.PERFECT_MIN}% trở lên (món này ${pf}%).`);
     const cost = G.sealCost(target);
     if (p.gold < cost.gold) fail('Không đủ xu.');
-    if (countItem(p, 'da_cuong_hoa') < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
+    if (G.stoneTotal(p) < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
     p.gold -= cost.gold;
-    removeItem(p, 'da_cuong_hoa', cost.stones);
+    spendStones(p, cost.stones);
     // Thêm đúng 1 dòng phụ mới, giữ nguyên các dòng cũ
     const extra = G.rollAffixes(def, target.q, 1);
     target.aff = (target.aff || []).concat(extra);

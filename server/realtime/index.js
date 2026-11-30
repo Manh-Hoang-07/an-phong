@@ -21,8 +21,10 @@ const gameActions = require('../game/actions/world');
 const combatActions = require('../game/actions/combat');
 const mobstore = require('./mobstore');
 const { World, STEP_MS } = require('./mobs');
-const hitValidate = require('../game/core/hit-validate');
-const dmgProfile = require('../game/core/damage-profile');
+const cstate = require('./cstate');
+const pcombat = require('./pcombat');
+const assist = require('./assist');
+const bossatk = require('./bossatk');
 const combatGuard = require('../game/core/combat-guard');
 const durability = require('../game/core/durability');
 
@@ -33,68 +35,8 @@ const LOOK_REFRESH_MS = 5000;     // cập nhật tên/cấp/class/vũ khí từ
 const SESSION_CHECK_MS = 30000;
 const MAX_MSG_BYTES = 1024;
 const MAX_MSGS_PER_SEC = 160;
-// Trần đòn đánh mỗi giây. Vũ khí nhanh nhất (song đao 270ms) là 3,7 đòn/giây; đánh lan gửi mỗi quái
-// một gói nên một nhát trúng 4 quái = 14,8 gói/giây. 16 chừa dư cho lag, và chặn 80 → 16.
-const MAX_HITS_PER_SEC = 16;
-// Đòn từ KỸ NĂNG có ngân sách riêng, vì một lần dùng kỹ năng bắn ra nhiều đòn (hits 9, count 5, chain 6).
-// Kỹ năng thưa nhất là 1 lần/giây; 20 đòn/giây đủ cho kỹ năng nhiều nhát nhất trong lúc chờ hồi chiêu.
-const MAX_SKILL_HITS_PER_SEC = 20;
-// Hệ số trần sát thương một đòn, tính từ ATK của chính nhân vật (server tự đọc, client không sửa được).
-// LƯU Ý: trần CHÍNH nay nằm ở server/game/core/damage-profile.js (theo class + kỹ năng đang gắn). Bốn hằng CAP_MUL_*
-// dưới đây chỉ còn là dự phòng khi dựng hồ sơ lỗi và là trần cho đòn của thú / bóng ma.
-//
-// BỐN MỨC, vì bốn loại đòn chênh nhau tới 140 lần (đánh thường 1,25 → siêu tuyệt kỹ 176,3).
-// Dùng chung một mức thì hoặc cắt oan loại mạnh, hoặc thả cửa loại yếu.
-//
-// Hệ số nhân THỰC TẾ áp lên một đòn (đọc từ engine, không phải cộng dồn lý thuyết):
-//   chí mạng 2,5 (Sát Thủ "Bóng Tối") × ngẫu nhiên 1,1 × sát thương trùm 1,8 = 4,95
-// Các buff sau KHÔNG tính vào trần vì không ai bật được cùng lúc một cách ổn định:
-//   atkBuff 1,87 (vn1) × shred 1,4 (xa32) × exec 1,6 (av38) → cộng dồn thành 51,84
-// Bảo vệ tổ hợp 51,84 là bảo vệ thứ không tồn tại; nó cần quái vừa dưới 40% máu, vừa bị phá giáp,
-// vừa đúng đòn chí mạng bóng tối. Trần tính theo 4,95 rồi chừa biên 15%.
-//
-// mult THỰC TẾ lớn nhất đo được (đã gồm skillMul và vsSlowed, trên mọi class ở cấp 70 và 100):
-//   đánh thường 1,25  (vũ khí mạnh nhất)              × 4,95 =   6 → trần 8
-//   kỹ năng     19,42 (Sát Thủ st10 Tử Huyệt)          × 4,95 =  96 → trần 111
-//   tuyệt kỹ    16,57 (Tử Linh Thuật Sư ulChung1)      × 4,95 =  82 → trần 95
-//   siêu tuyệt 125,89 (Toàn Năng ulToanNangSuper)      × 4,95 = 623 → trần 717
-// Lưu ý: st10 là kỹ năng THƯỜNG nhưng mạnh hơn mọi tuyệt kỹ, vì finisher 5,51 × vsSlowed 2,5.
-// Đó là lý do trần kỹ năng (111) cao hơn trần tuyệt kỹ (95) — phản ánh thực tế, không sửa dữ liệu.
-// Chặn thật vẫn là NGÂN SÁCH mỗi giây bên dưới, không phải trần này.
-const CAP_MUL_BASIC = 8;
-const CAP_MUL_SKILL = 111;
-const CAP_MUL_ULT = 95;
-const CAP_MUL_SUPERULT = 717;
-// Ngân sách SÁT THƯƠNG kỹ năng mỗi giây. Cần thiết vì cờ loại đòn do client gửi: kẻ gian có thể giả nó
-// để lấy trần cao hơn. Ngân sách này chặn TỔNG sát thương, không chỉ số đòn.
-//
-// Tách làm hai: kỹ năng/tuyệt kỹ dùng chung một ngân sách, siêu tuyệt kỹ có ngân sách riêng.
-// Lý do tách: một siêu tuyệt kỹ thật (Vạn Pháp Quy Nhất, 1.009.670 sát thương ở ATK 1.157) LỚN HƠN
-// ngân sách chung cũ (atk × 1.080 = 1.249.560 chỉ vừa đủ một đòn), nên nếu để chung thì hai siêu tuyệt kỹ
-// liên tiếp sẽ bị ghì, còn một siêu tuyệt kỹ cộng thêm kỹ năng thường thì không. Tách ra thì mỗi loại có
-// hạn mức riêng, đúng bản chất.
-const SKILL_DMG_RATE_MUL = 6;
-const SKILL_DMG_BURST_SEC = 2;
-// Siêu tuyệt kỹ: mỗi 60 giây chỉ cho dùng 2 lần. Đếm SỐ LẦN, không đếm sát thương — đếm sát thương
-// thì một đòn nhỏ (Cấm Chú với ít MP) lại cho lọt nhiều lần hơn một đòn lớn, sai ý đồ.
-// Đây là lớp chặn CUỐI, không phụ thuộc client: sửa đồng hồ hồi chiêu cũng không spam được.
-const SUPERULT_USES_MAX = 2;
-const SUPERULT_WINDOW_MS = 60000;
-// ---------------------------------------------------------------- Chống spam theo SỐ LẦN DÙNG CHIÊU
-// Client tự giữ hồi chiêu/MP/thể lực, nhưng sửa được đồng hồ. Server giữ thêm một bộ đếm riêng:
-// mỗi lần bấm chiêu gửi gói `cast` kèm id; server kiểm đã học / đang gắn / hồi chiêu / số lần dùng.
-// Ba mức theo đúng câu hỏi "kỹ năng x lần/s, tuyệt kỹ y lần/s, siêu tuyệt kỹ z lần/phút":
-//   kỹ năng thường 4 lần/giây (xoay vòng 8 ô tối đa ~2-3 lần/giây, chừa dư cho lag)
-//   tuyệt kỹ       1 lần/2 giây (thực tế 2 ô xoay ~0,06 lần/giây, đặt rộng gấp ~30 lần)
-//   siêu tuyệt kỹ  2 lần/60 giây (khớp SUPERULT_USES_MAX ở trên)
-// Đặt rộng là có chủ đích: không ghì người chơi bình thường, chỉ chặn kẻ sửa client spam liên tục.
-const CAST_RATE = {
-  skill:    { max: 4, windowMs: 1000 },
-  ult:      { max: 1, windowMs: 2000 },
-  superUlt: { max: 2, windowMs: 60000 },
-};
-const CAST_HIT_WINDOW_MS = 2000;   // một đòn kỹ năng phải có lần dùng hợp lệ trong 2 giây qua
-const CAST_DENY_MS = 1000;         // sau một lần dùng bị từ chối, bỏ qua đòn kỹ năng trong 1 giây
+// Chiến đấu (sát thương, trần đòn, hồi chiêu, số lần dùng chiêu, ngân sách đòn mỗi giây...) nay nằm ở pcombat.js / cstate.js:
+// server TỰ TÍNH sát thương nên không còn các hằng trần sát thương do client khai ở đây.
 const CHAT_MAX_LEN = 100;
 const CHAT_GAP_MS = { map: 1200, world: 8000, party: 800 };
 const WORLD_BOUND = 100000;
@@ -150,22 +92,15 @@ async function refreshLook(conn) {
   const name = String(p.name || '?').slice(0, 16);
   // Bản đồ do SERVER xác nhận (HTTP change_map/teleport đã sửa p.map trong cache). Client không gửi được.
   conn.serverMap = p.map;
-  let st = null;
+  // Chỉ số + hiệu ứng + nội tại do SERVER giữ trong cstate (máu / MP / thể lực / buff cũng ở đó).
   try {
-    st = G.calcStats(p, { form: !!p.formActive });
-    // Trần sát thương một đòn, tính từ ATK của chính nhân vật: chặn client gửi số tuỳ ý.
-    // Trần CHÍNH nằm ở hồ sơ theo class + kỹ năng đang gắn (conn.dmg, dựng bên dưới, xem damage-profile.js).
-    // Bốn trần cào bằng này chỉ còn là DỰ PHÒNG khi dựng hồ sơ thất bại, và là trần cho đòn của thú / bóng ma
-    // (công của chúng không tính từ ATK người chơi). Chênh nhau tới 140 lần giữa đánh thường và tuyệt phẩm (xem CAP_MUL_* ở đầu file).
-    conn.dmgCap = Math.max(st.atk, 30) * 60 + 500;
-    conn.atk = Math.max(st.atk, 30);
-    conn.capBasic = conn.atk * CAP_MUL_BASIC + 50;
-    conn.capSkill = conn.atk * CAP_MUL_SKILL + 500;
-    conn.capUlt = conn.atk * CAP_MUL_ULT + 500;
-    conn.capSuperUlt = conn.atk * CAP_MUL_SUPERULT + 500;
-    conn.cdr = st.cdr || 0;
-    conn.skillMul = st.skillMul || 1;  // sức mạnh kỹ năng do server tính, dùng cho trần tham chiếu
-  } catch { conn.dmgCap = 5000; conn.atk = 30; conn.capBasic = 5000; conn.capSkill = 20000; conn.capUlt = 40000; conn.capSuperUlt = 400000; conn.cdr = 0; conn.skillMul = 1; }
+    const cs = cstate.ensure(conn.userId, p);
+    conn.cdr = cs.st.cdr || 0;
+    conn.skillMul = cs.st.skillMul || 1;
+    conn.atk = Math.max(cs.st.atk, 30);
+    cs.shadowMaster = school === 'tu_linh_thuat_su' || (school === 'trieu_hoi_su' && !!(p.advancement && p.advancement.unlocked && p.advancement.unlocked.tu_linh_thuat_su));
+    if (cs.dead) { conn.dead = true; }
+  } catch (e) { console.error('Trạng thái chiến đấu lỗi:', e.message); }
   // Cache danh sách kỹ năng đã học + đang gắn để onCast đối chiếu (server tự đọc, không tin client).
   // Chỉ lấy id + cấp + cờ loại; refresh mỗi LOOK_REFRESH_MS nên thay đổi sách/ô được cập nhật trong vài giây.
   conn.skillLevels = {};
@@ -177,8 +112,6 @@ async function refreshLook(conn) {
   // Kỹ năng do trang bị cấp (ô thứ 9) — cache riêng để onCast không từ chối nhầm.
   conn.gearSkillId = null;
   try { const gs = G.gearSkill(p); if (gs && gs.id) { conn.gearSkillId = gs.id; conn.skillLevels[gs.id] = conn.skillLevels[gs.id] || gs.level || 1; } } catch { /* bỏ qua */ }
-  // Hồ sơ sát thương theo class + chỉ số + kỹ năng đang gắn. Lỗi thì null → onHit rơi về trần cào bằng cũ.
-  try { conn.dmg = st ? dmgProfile.buildProfile(p, st, conn.skillLevels, conn.skillEquipped, conn.gearSkillId, conn.dmg) : null; } catch { conn.dmg = null; }
   const changed = name !== conn.name || school !== conn.school || level !== conn.level || weapon !== conn.weapon;
   conn.name = name; conn.school = school; conn.level = level; conn.weapon = weapon;
   return changed;
@@ -238,6 +171,8 @@ function enterRoom(conn, mapId, want) {
   if (world) send(conn, { t: 'mobs', map: mapId, list: world.fullList() });
   r.set(conn.id, conn);
   broadcast(key, { t: 'join', p: stateOf(conn) }, conn.id);
+  // Vào bản đồ mới: kỹ năng miễn phí đầu trận làm mới, bỏ mục tiêu cũ, gửi lại trạng thái chiến đấu
+  { const cs = cstate.get(conn.userId); if (cs) { cs.freeCastUsed = false; cs.manualTarget = -1; cs.shred.clear(); cs.nth.clear(); cstate.emit(cs, conn, Date.now(), true); } }
 }
 
 // Danh sách đủ MAX_CH khu của bản đồ đang đứng: [số khu, số người]
@@ -269,6 +204,16 @@ function worldOf(mapId, ch = 1) {
   if (!w) {
     w = new World(mapId, {
       emit: (obj) => { const q = outbox.get(key); if (q) q.push(obj); else outbox.set(key, [obj]); },
+      // Quái lao trúng người chơi: SERVER tính sát thương (giáp, giảm sát thương, khiên, né, bất tử sau đòn...)
+      mobStrike: (mob, connId, now) => {
+        const c = byId.get(connId);
+        const cs = c && cstate.get(c.userId);
+        if (!cs) return;
+        const w = worlds.get(key);
+        pcombat.hurt(c, cs, mob, Math.round(mob.def.atk * (mob.enraged ? 1.25 : 1)), { dir: c.x < mob.x ? -1 : 1, push: 260, k: 'lunge' }, now, w);
+      },
+      // Đòn đặc biệt của trùm (dậm đất, đạn, quét sàn...): server tính trúng / không (bossatk.js)
+      bossAct: (mob, kind, now) => { const w = worlds.get(key); if (w) bossatk.act(w, mob, kind, now); },
       // Người kết liễu và người góp từ 10% máu trở lên đều được phiếu nhận thưởng (đổi ở hành động kills)
       kill: (mob, killerId, contrib, share, kid) => {
         const assist = [];
@@ -315,6 +260,15 @@ function flushOutbox() {
   outbox.clear();
 }
 
+// Kết quả đòn đánh (mhit, mdie...) không phải chờ nhịp STEP_MS kế (trung bình ~25 ms, tối đa 50 ms): gửi ngay khi xong lượt xử lý
+// tin hiện tại. setImmediate gộp mọi đòn tới trong cùng một lượt vòng lặp thành một tin, nên không thêm nhiều gói.
+let flushPending = false;
+function flushSoon() {
+  if (flushPending) return;
+  flushPending = true;
+  setImmediate(() => { flushPending = false; try { flushOutbox(); } catch (e) { console.error('Gửi gói lỗi:', e.message); } });
+}
+
 function mobTick() {
   const now = Date.now();
   for (const [key, w] of worlds) {
@@ -326,6 +280,7 @@ function mobTick() {
       for (const c of r.values()) players.push({ id: c.id, x: c.x, y: c.y, dead: c.dead });
       w.emptyAt = 0;
       w.step(now, players);
+      bossatk.tick(w, now);
       if (w.stepCount % 2 === 0) {
         const snap = w.snapshot(now);
         if (snap.length) { const o = { t: 'msnap', p: snap }; const q = outbox.get(key); if (q) q.push(o); else outbox.set(key, [o]); }
@@ -343,181 +298,20 @@ function mobTick() {
   flushOutbox();
 }
 
-// ---------------------------------------------------------------- Nhận lệnh dùng chiêu (chống spam)
-// Client gửi gói `cast` NGAY TRƯỚC khi bắn đòn. Server kiểm ba thứ nó tự biết:
-//   1. kỹ năng đã học VÀ đang gắn trên thanh (cache từ refreshLook, client sửa không được)
-//   2. hồi chiêu do SERVER giữ (combatGuard theo userId), có áp cdr như client
-//   3. số lần dùng mỗi giây/phút theo CAST_RATE
-// Hợp lệ thì mở một "cửa sổ đòn" trong CAST_HIT_WINDOW_MS: onHit chỉ nhận đòn kỹ năng có id này.
-// Không hợp lệ thì đánh dấu castDenyUntil để onHit bỏ qua đòn trong 1 giây.
-// Không kiểm MP/thể lực: hai thứ đó tự hồi theo thời gian và chỉ có ở client; đưa về server là việc lớn
-// gấp ba mà không chặn được vector spam chính (sửa đồng hồ hồi chiêu).
+// ---------------------------------------------------------------- Chiến đấu: server tính hết
+// Client gửi Ý ĐỊNH (cast / swing / hit), server quyết định kết quả (xem pcombat.js). Không còn nhận con số sát thương.
 function onCast(conn, m) {
-  const id = String(m.id || '').slice(0, 40);
-  const now = Date.now();
-  const sk = G.SKILLS[id];
-  if (!sk) return;
-  const g = combatGuard.state(conn.userId);   // dùng chung cho mọi kết nối của tài khoản này
-  const lv = (conn.skillLevels || {})[id] || 0;
-  const equipped = (conn.skillEquipped || []).includes(id);
-  // Kỹ năng do TRANG BỊ cấp (GEAR_SKILL_SLOT) không nằm trong p.skills/p.skillSlots nên không có trong cache.
-  // Với chúng ta chỉ áp hồi chiêu + rate limit (không chặn theo học/gắn), còn kỹ năng thường phải đã học VÀ gắn.
-  // Không có cờ "grantsSkill" trong dữ liệu nên không đoán; skill do gear tự chịu trách nhiệm ở client.
-  const known = lv > 0;
-  if (!known) return;                                       // không có trong cache → chưa học / không thuộc class
-  const isGear = id === conn.gearSkillId;
-  if (!isGear && !equipped) return;                         // đã học nhưng không gắn trên thanh → không được dùng
-  const kind = sk.superUlt ? 'superUlt' : sk.ult ? 'ult' : 'skill';
-  // 1) Hồi chiêu do server giữ. Áp cdr y hệt client: cd_ms × (1 - cdr/100).
-  const cdMs = (sk.cd || 0) * 1000 * (1 - (conn.cdr || 0) / 100);
-  if (now < (g.skillCds[id] || 0)) { g.castDenyUntil = now + CAST_DENY_MS; return; }
-  // 2) Giới hạn số lần dùng theo từng loại (cửa sổ trượt).
-  const rate = CAST_RATE[kind];
-  if (!g.castWinAt[kind]) { g.castN[kind] = 0; g.castWinAt[kind] = now; }
-  else {
-    const add = ((now - g.castWinAt[kind]) / rate.windowMs) * rate.max;
-    g.castN[kind] = Math.max(0, (g.castN[kind] || 0) - add);
-    g.castWinAt[kind] = now;
-  }
-  if (g.castN[kind] >= rate.max) { g.castDenyUntil = now + CAST_DENY_MS; return; }
-  g.castN[kind] = (g.castN[kind] || 0) + 1;
-  // Hợp lệ: ghi hồi chiêu server + mở cửa sổ cho đòn của lần dùng này.
-  g.skillCds[id] = now + cdMs;
-  conn.lastCastAt = now;
-  conn.lastCastId = id;
-  // Giữ TẤT CẢ lần dùng trong cửa sổ: kỹ năng bắn nhiều nhát có thể còn đòn rơi sau khi đã bấm chiêu khác.
-  g.recentCasts.push({ id, at: now });
-  if (g.recentCasts.length > 32) g.recentCasts.splice(0, g.recentCasts.length - 32);
-  g.castDenyUntil = 0;
+  const cs = cstate.get(conn.userId);
+  if (cs) pcombat.cast(conn, cs, m, Date.now());
 }
-
+function onSwing(conn) {
+  const cs = cstate.get(conn.userId);
+  if (cs) pcombat.swing(conn, cs, Date.now());
+}
 function onHit(conn, m) {
+  const cs = cstate.get(conn.userId);
   const w = conn.room && worlds.get(conn.room);
-  if (!w) return;
-  const now = Date.now();
-  if (conn.dead && now - conn.deadAt > 1500) return;
-  const g = combatGuard.state(conn.userId);   // bộ đếm dùng chung, reconnect không reset được
-  // Loại đòn do client khai: 0 đánh thường, 1 kỹ năng, 2 tuyệt kỹ, 3 siêu tuyệt kỹ.
-  // Cờ này KHÔNG đáng tin (client sửa được), nên nó chỉ dùng để CHỌN TRẦN; chặn thật là ngân sách bên dưới.
-  // Giữ tương thích cũ: gói chỉ có `sk: 1` thì coi là kỹ năng.
-  const kind = Number.isFinite(m.k) ? Math.max(0, Math.min(3, m.k | 0)) : (m.sk === 1 ? 1 : 0);
-  const isSkill = kind > 0;
-  const isSuper = kind === 3;
-  // TẦNG 2: đòn kỹ năng do CHÍNH NGƯỜI CHƠI gửi phải có một lần `cast` hợp lệ trong cửa sổ 2 giây.
-  // Pet / bóng ma / phản đòn không đi qua cast (chúng không tiêu MP/hồi chiêu) nên được miễn.
-  // Nếu client gửi `id`, phải khớp MỘT lần dùng gần đây (không chỉ lần cuối — nhiều nhát có thể còn rơi
-  // sau khi đã bấm chiêu khác). Nếu không gửi id thì chấp nhận đòn trong cửa sổ (tương thích client cũ).
-  // Bị từ chối cast gần đây → bỏ qua đòn trong CAST_DENY_MS.
-  if (isSkill && m.src !== 'pet' && m.src !== 'shadow') {
-    if (now < (g.castDenyUntil || 0)) return;
-    const casts = g.recentCasts;
-    if (!casts.length || now - casts[casts.length - 1].at > CAST_HIT_WINDOW_MS) return;
-    if (m.id) {
-      const want = String(m.id).slice(0, 40);
-      if (!casts.some((c) => c.id === want && now - c.at <= CAST_HIT_WINDOW_MS)) return;
-    }
-  }
-  // Hai ngân sách riêng: đánh thường và kỹ năng. Kỹ năng bắn nhiều đòn một lần nên cần ngân sách rộng hơn,
-  // nhưng không được dùng chung với đánh thường (nếu không thì đánh thường thành cửa sau).
-  if (now - g.hitAt >= 1000) { g.hitAt = now; g.hitN = 0; g.skillHitN = 0; }
-  if (isSkill) {
-    // Siêu tuyệt kỹ bắn ít đòn nhưng mỗi đòn rất lớn, nên đếm riêng để không giành hạn mức với kỹ năng thường.
-    if (isSuper) { g.superHitN = (g.superHitN || 0) + 1; if (g.superHitN > MAX_SKILL_HITS_PER_SEC) return; }
-    else if (++g.skillHitN > MAX_SKILL_HITS_PER_SEC) return;
-  } else if (++g.hitN > MAX_HITS_PER_SEC) return;
-  const mob = w.byUid.get(m.u | 0);
-  if (!mob || !mob.alive) return;
-  if (Math.abs(conn.x - mob.x) > 1100 || Math.abs(conn.y - mob.y) > 700) return;   // quá xa (đã gồm tầm bắn / thú đi theo)
-  const dmg = Number(m.d);
-  if (!(dmg >= 1)) return;
-  // Bước trung gian: ngân sách đòn thường trên TỪNG QUÁI (chặn spam 1 quái bằng nhiều nhát). 
-  if (!isSkill && !hitValidate.basicMobBudget(g.basicMobHits, m.u, now)) return;
-  const f = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
-  const atk = Math.max(conn.atk || 30, 30);
-  const capOf = (k) => {
-    if (k === 3) return conn.capSuperUlt || atk * CAP_MUL_SUPERULT + 500;
-    if (k === 2) return conn.capUlt || atk * CAP_MUL_ULT + 500;
-    if (k === 1) return conn.capSkill || atk * CAP_MUL_SKILL + 500;
-    return conn.capBasic || atk * CAP_MUL_BASIC + 50;
-  };
-  // Trần theo HỒ SƠ của người chơi (damage-profile.js): class → hệ số chí mạng / vũ khí, kỹ năng đang gắn → power từng chiêu.
-  // Cờ loại đòn k của client chỉ chọn ĐƯỜNG đi (đánh thường / kỹ năng); con số trần của kỹ năng tra theo id kỹ năng thật,
-  // đã đối chiếu với lần cast hợp lệ ở trên, nên giả cờ k không đổi được trần.
-  // Thú / bóng ma giữ trần cũ: công của chúng không tính từ ATK người chơi.
-  const pr = conn.dmg;
-  const assist = m.src === 'pet' || m.src === 'shadow';
-  let cap, crit = m.c === 1, skillId = null;
-  if (pr && !assist) {
-    // Thiếu id (client cũ) → lấy lần cast gần nhất, giống cách cửa sổ đòn ở trên đã chấp nhận.
-    if (isSkill) skillId = String(m.id || (g.recentCasts.length ? g.recentCasts[g.recentCasts.length - 1].id : '')).slice(0, 40);
-    // Cờ chí mạng do client tung xúc xắc nên chỉ kiểm được theo tỉ lệ; vượt ngưỡng thì coi là không chí mạng.
-    crit = dmgProfile.critAllowed(g, m.c === 1, pr, now);
-    cap = dmgProfile.hitCap(pr, isSkill, skillId, mob, crit, dmgProfile.shredActive(g, m.u | 0, now), now);
-  } else {
-    cap = assist && pr ? pr.assistCap : capOf(kind);
-  }
-  // Cờ loại đòn do client gửi nên không đáng tin: kỹ năng còn bị ghì thêm bằng ngân sách SÁT THƯƠNG mỗi giây,
-  // để giả cờ cũng không đổi được nhiều hơn một lượng nhỏ.
-  if (isSkill) {
-    if (isSuper) {
-      // Ngân sách siêu tuyệt kỹ: cửa sổ trượt 60 giây, tối đa SUPERULT_USES_MAX lần dùng.
-      // Đếm SỐ LẦN chứ không đếm sát thương — xem chú thích hằng số ở đầu file.
-      // Một lần dùng siêu tuyệt kỹ bắn nhiều đòn (AoE nhiều quái) trong vài trăm ms, nên các đòn
-      // trong cùng một đợt chỉ tính là MỘT lần. Đợt mới phải cách đợt trước ít nhất 1,5 giây —
-      // ngắn hơn thì đó là cùng một lần dùng (đòn thứ 2, 3 của cùng AoE), không phải lần dùng mới.
-      const newCast = !g.superCastAt || now - g.superCastAt >= 1500;
-      if (newCast) {
-        if (!g.superWinAt) { g.superUses = 0; g.superWinAt = now; }
-        else {
-          // Nạp lại theo tỉ lệ thời gian trôi qua: 60 giây hoàn lại đủ 2 lần.
-          const add = ((now - g.superWinAt) / SUPERULT_WINDOW_MS) * SUPERULT_USES_MAX;
-          g.superUses = Math.max(0, (g.superUses || 0) - add);
-          g.superWinAt = now;
-        }
-        if (g.superUses >= SUPERULT_USES_MAX) return;
-        g.superUses = (g.superUses || 0) + 1;
-      }
-      g.superCastAt = now;
-    } else {
-      const rate = (pr && !assist ? pr.budgetHit : atk * CAP_MUL_SKILL) * SKILL_DMG_RATE_MUL;
-      const pool = rate * SKILL_DMG_BURST_SEC;
-      // Lần dùng kỹ năng đầu tiên phải có ngân sách đầy, nếu không đòn đầu tiên bị chặn oan.
-      if (!g.skillDmgAt) { g.skillDmg = pool; g.skillDmgAt = now; }
-      else {
-        g.skillDmg = Math.min(pool, (g.skillDmg || 0) + ((now - g.skillDmgAt) / 1000) * rate);
-        g.skillDmgAt = now;
-      }
-      if (g.skillDmg < 1) return;
-      cap = Math.min(cap, g.skillDmg);
-      g.skillDmg -= Math.min(dmg, cap);
-    }
-  }
-  // Phá giáp: chỉ đánh dấu SAU khi tính trần, vì client chỉ nhân phá giáp cho các đòn đến sau đòn phá giáp.
-  if (pr && !assist && skillId) {
-    const e = pr.entries.get(skillId);
-    if (e && e.shred > 0) dmgProfile.shredMark(g, m.u | 0, now);
-  }
-  // Độ bền: chỉ đòn của chính người chơi hao vũ khí (thú / bóng ma không dùng vũ khí của bạn)
-  if (!assist) durability.addWeaponWear(conn, kind, mob.def, now);
-  w.applyHit(mob, conn.id, {
-    dmg: Math.min(dmg, cap), crit,
-    src: m.src === 'pet' || m.src === 'shadow' ? m.src : 'player', dir: m.dir === -1 ? -1 : 1,
-    slow: f(m.slow, 6), freeze: f(m.freeze, 4), stun: f(m.stun, 2), knock: f(m.knock, 400),
-  }, now);
-}
-
-// Bị quái đánh trúng: client chỉ báo uid quái. Cấp/hạng quái do server tra, lượng hao do server tính.
-// Chặn: quái phải có thật và ở gần, hai cú cách nhau tối thiểu HURT_GAP_MS (client bất tử 700ms sau mỗi cú trúng).
-function onHurt(conn, m) {
-  const w = conn.room && worlds.get(conn.room);
-  if (!w || conn.dead) return;
-  const now = Date.now();
-  if (now - (conn.hurtAt || 0) < G.DURABILITY.HURT_GAP_MS) return;
-  const mob = w.byUid.get(m.u | 0);
-  if (!mob || !mob.def) return;
-  if (Math.abs(conn.x - mob.x) > 1500 || Math.abs(conn.y - mob.y) > 1000) return;   // đạn của trùm bay xa nên chừa rộng
-  conn.hurtAt = now;
-  durability.addArmorWear(conn, mob.def, now);
+  if (cs && w) pcombat.hit(conn, cs, m, Date.now(), w);
 }
 
 const num = (v) => (Number.isFinite(v) && Math.abs(v) <= WORLD_BOUND ? Math.round(v) : null);
@@ -576,6 +370,7 @@ async function onExec(conn, m) {
   }).catch((e) => console.error('Đổi mạng lỗi:', e.message));
 
   if (!applied) return;
+  { const cs = cstate.get(conn.userId); if (cs && buaUsed) { cs.lastStandUntil = Date.now() + ((cs.fx.undying && cs.fx.undying.dur) || 5) * 1000; cs.lastStandCd = Date.now() + 60000; } }
   // Giết quái SAU khi nhân vật đã ghi xong: applyHit → die → hooks.kill → phiếu thưởng → client nhận mdie.
   // dmg = mob.hp nên máu về đúng 0, không phụ thuộc trần sát thương.
   // Mục tiêu trên 20 cấp: chỉ ăn 50% máu tối đa (kẹp theo máu còn lại để đòn vét vẫn hạ được).
@@ -604,32 +399,10 @@ async function onFusion(conn) {
 
 
 // ===== Siêu tuyệt kỹ Cấm Chú Giải Phóng =====
-// Client đã tự vẽ vụ nổ và gửi đòn lên đường `hit` như kỹ năng thường (có trần sát thương + ngân sách).
-// Ở đây server chỉ giữ HAI thứ mà client không được phép quyết:
-//   - hồi chiêu (p.manaBurstCd), nếu không sửa đồng hồ là dùng liên tục;
-//   - cái giá: đốt sạch MP và phong ấn hồi năng lượng `lockSec` giây (p.mpLock).
-// Không tự tính sát thương ở đây: đòn đã đi qua onHit với trần CAP_MUL_SKILL, và MP thật do server
-// đọc từ nhân vật nên không thể khai khống lượng MP đã đốt.
-async function onManaBurst(conn) {
-  const now = Date.now();
-  let msg = null;
-  await xplayer.mutate(conn.userId, (p) => {
-    if (!Array.isArray(p.skillSlots) || !p.skillSlots.includes('ulPhapSuper')) {
-      msg = 'Kỹ năng chưa được gắn lên thanh.';
-      return;
-    }
-    if (!G.ownsSuperUlt(p, 'ulPhapSuper')) { msg = 'Bạn chưa sở hữu Cấm Chú Giải Phóng.'; return; }
-    const sk = G.skillAt('ulPhapSuper', G.SUPER_ULT_LEVEL);
-    if (now < (p.mpLock || 0)) { msg = `Cấm chú đang phong ấn năng lượng (còn ${Math.ceil((p.mpLock - now) / 1000)} giây).`; return; }
-    if (now < (p.manaBurstCd || 0)) { msg = `Chưa hồi chiêu (còn ${Math.ceil((p.manaBurstCd - now) / 1000)} giây).`; return; }
-    if ((p.mp || 0) < 50) { msg = 'Cần ít nhất 50 năng lượng để giải phóng.'; return; }
-    p.mp = 0;
-    p.mpLock = now + (sk.lockSec || 10) * 1000;
-    p.manaBurstCd = now + (sk.cd || 90) * 1000;
-    msg = `📕 Cấm Chú Giải Phóng: năng lượng phong ấn ${sk.lockSec || 10} giây.`;
-  }).catch((e) => console.error('Cấm chú lỗi:', e.message));
-  if (msg) send(conn, { t: 'sys', text: msg });
-}
+// Nay chạy hoàn toàn trong pcombat.cast (đồng bộ, để các đòn tới ngay sau đó tính được sát thương theo MP đã đốt):
+// server đốt sạch MP của CHÍNH nó, phong ấn hồi năng lượng lockSec giây và ghi MP đã đốt cho đòn nổ.
+// Gói `manaburst` của client cũ vẫn được nhận nhưng không làm gì.
+async function onManaBurst() { /* đã xử lý ở pcombat.cast */ }
 
 
 // ===== Siêu tuyệt kỹ Vạn Pháp Quy Nhất =====
@@ -678,7 +451,12 @@ function onPos(conn, m) {
   conn.a = ANIMS.has(m.a) ? m.a : 'idle';
   if (Number.isFinite(m.h)) conn.hpPct = Math.max(0, Math.min(100, Math.round(m.h)));   // chỉ để hiển thị trong đội
   // Đang nằm chết: quái không nhắm vào nữa, và không nhận thêm đòn đánh quá 1,5 giây sau khi chết
-  if (conn.a === 'dead') { if (!conn.dead) { conn.dead = true; conn.deadAt = Date.now(); trade.onDead(conn); } } else conn.dead = false;
+  // Chết / sống do SERVER quyết định (cstate); hoạt ảnh 'dead' của client chỉ đi kèm
+  const cst = cstate.get(conn.userId);
+  if (cst) {
+    if (Number.isFinite(m.tg)) { cst.manualTarget = m.tg | 0; cst.manualAt = Date.now(); }   // tg: uid quái đang chỉ định (âm = không chỉ định)
+    if (cst.dead || conn.a === 'dead') { if (!conn.dead) { conn.dead = true; conn.deadAt = Date.now(); trade.onDead(conn); } } else conn.dead = false;
+  } else if (conn.a === 'dead') { if (!conn.dead) { conn.dead = true; conn.deadAt = Date.now(); trade.onDead(conn); } } else conn.dead = false;
   if (conn.map && conn.map !== mapId) trade.onMapChange(conn);
   if (conn.map !== mapId || reenter) { enterRoom(conn, mapId); return; }
   conn.dirty = true;
@@ -730,12 +508,12 @@ function onMessage(conn, data) {
   else if (m.t === 'who') onWho(conn);
   else if (m.t === 'chlist') sendChannels(conn);
   else if (m.t === 'ch') onChannel(conn, m);
-  else if (m.t === 'hit') onHit(conn, m);
-  else if (m.t === 'hurt') onHurt(conn, m);
-  else if (m.t === 'cast') onCast(conn, m);
+  else if (m.t === 'hit') { onHit(conn, m); flushSoon(); }
+  else if (m.t === 'cast') { onCast(conn, m); flushSoon(); }
+  else if (m.t === 'swing') { onSwing(conn); flushSoon(); }
   else if (m.t === 'exec') onExec(conn, m).catch((e) => console.error('Đổi mạng lỗi:', e.message));
   else if (m.t === 'fusion') onFusion(conn).catch((e) => console.error('Dung hợp lỗi:', e.message));
-  else if (m.t === 'manaburst') onManaBurst(conn).catch((e) => console.error('Cấm chú lỗi:', e.message));
+  else if (m.t === 'manaburst') { /* đã xử lý trong cast */ }
   else if (m.t === 'allin') onAllIn(conn).catch((e) => console.error('Vạn pháp lỗi:', e.message));
   else if (m.t === 'fusion_end') xplayer.mutate(conn.userId, (p) => {
     if (p.fusion && p.fusion.until <= Date.now()) delete p.fusion;
@@ -777,6 +555,21 @@ function tick() {
   }
 }
 
+// Vòng chiến đấu (mỗi TICK_MS): hồi phục, hết hạn buff, hao biến hình, thú / linh thú / bóng ma tự đánh, gửi trạng thái cho client.
+function combatTick() {
+  const now = Date.now();
+  for (const conn of byUser.values()) {
+    const cs = cstate.get(conn.userId);
+    if (!cs || !cs.st || conn.ws.readyState !== 1) continue;
+    cstate.tick(cs, now);
+    if (cs.hp <= 0 && !cs.dead) pcombat.die(conn, cs, now);
+    const w = conn.room && worlds.get(conn.room);
+    if (w && !cs.dead) assist.tick(conn, cs, now, w);
+    cstate.emit(cs, conn, now);
+    cstate.flush(cs, now);
+  }
+}
+
 // Dàn đều: mỗi tick chỉ xử lý một batch conn, xoay vòng bằng con trỏ. Thay vì cứ 2 giây lại
 // kiểm tra MỌI conn trong cùng một nhịp (spike khi đông), ta quét từng phần nhỏ cách nhau 500ms.
 // Với batch 128: dưới 128 conn thì mọi conn được xét mỗi 500ms; 500 conn thì mỗi ~2s — vẫn sớm
@@ -786,6 +579,7 @@ let maintainCursor = 0;
 
 async function maintain() {
   combatGuard.prune();   // dọn bộ đếm cũ theo userId (O(64) mỗi nhịp 500ms)
+  cstate.prune();
   const conns = [...byUser.values()];
   if (!conns.length) return;
   const n = Math.min(MAINTAIN_BATCH, conns.length);
@@ -839,6 +633,25 @@ function attach(server) {
   });
 
   const ctx = { byId, byUser, send };
+  // Chiến đấu do server tính: nối các module với kết nối / phòng / nhân vật
+  const roomConns = (w) => { const r = rooms.get(w.key); return r ? [...r.values()] : []; };
+  cstate.bind({
+    send, connOf: (userId) => byUser.get(userId),
+    endForm: (userId, why) => {
+      xplayer.mutate(userId, (p) => {
+        if (!p.formActive) return;
+        const old = G.calcStats(p, { form: true });
+        const hr = p.hp / Math.max(1, old.maxHp), mr = p.mp / Math.max(1, old.maxMp);
+        p.formActive = false;
+        const st = G.calcStats(p, { form: false });
+        p.hp = Math.max(1, Math.round(st.maxHp * hr)); p.mp = Math.max(0, Math.round(st.maxMp * mr));
+      }).then(() => { const c = byUser.get(userId); if (c) send(c, { t: 'form_end', why }); }).catch((e) => console.error('Hết biến hình lỗi:', e.message));
+    },
+  });
+  pcombat.bind({ send, worldOf: (conn) => (conn.room && worlds.get(conn.room)) || null, assist });
+  assist.bind({ send });
+  bossatk.bind({ roomConns, send, broadcast: (w, o) => broadcast(w.key, o) });
+  cache.setBridge(cstate.bridge);
   party.init(ctx);
   trade.init(ctx);
   // Bản vá nhân vật do server đổi (giao dịch, chợ...) gửi thẳng cho client đang online
@@ -853,7 +666,7 @@ function attach(server) {
   const TICK_EVERY = Math.max(1, Math.round(TICK_MS / STEP_MS));
   let beat = 0;
   mobTimer = setInterval(() => {
-    if (++beat >= TICK_EVERY) { beat = 0; try { tick(); } catch (e) { console.error('Vị trí lỗi:', e.message); } }
+    if (++beat >= TICK_EVERY) { beat = 0; try { tick(); } catch (e) { console.error('Vị trí lỗi:', e.message); } try { combatTick(); } catch (e) { console.error('Chiến đấu lỗi:', e.message); } }
     try { mobTick(); } catch (e) { console.error('Quái lỗi:', e.message); }
   }, STEP_MS);
   mobTimer.unref();
@@ -875,8 +688,7 @@ async function connect(ws, token, session) {
     id: nextId++, ws, token, userId: session.userId,
     name: '?', school: null, level: 1, weapon: null,
     map: null, x: 0, y: 0, f: 1, a: 'idle', dirty: false, hpPct: 100,
-    dmgCap: 5000, atk: 30, capBasic: 5000, capSkill: 20000, skillDmg: 0, skillDmgAt: now,
-    hitAt: now, hitN: 0, skillHitN: 0, dead: false, deadAt: 0,
+    atk: 30, dead: false, deadAt: 0,
     // Chống spam: hồi chiêu do server giữ, bộ đếm số lần dùng, và cửa sổ đòn hợp lệ sau một lần cast.
     skillCds: {}, castN: { skill: 0, ult: 0, superUlt: 0 }, castWinAt: { skill: now, ult: now, superUlt: now },
     lastCastAt: 0, lastCastId: null, recentCasts: [], castDenyUntil: 0,
@@ -903,7 +715,8 @@ async function connect(ws, token, session) {
   // Đọc nhân vật xong mới nhận gói, để tên/class đã đúng khi vào phòng
   try { await refreshLook(conn); } catch (e) { console.error('Realtime đọc nhân vật lỗi:', e.message); }
   ws.on('message', (data) => { conn.alive = true; try { onMessage(conn, data); } catch (e) { console.error('Realtime gói lỗi:', e.message); } });
-  send(conn, { t: 'hello', id: conn.id });
+  send(conn, { t: 'hello', id: conn.id, combat: 2 });   // combat: 2 = chiến đấu do server tính (ps / pb / php / pdie...)
+  { const cs = cstate.get(conn.userId); if (cs) { cstate.emit(cs, conn, Date.now(), true); } }
   party.onConnect(conn);
 }
 

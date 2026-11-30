@@ -38,6 +38,7 @@ Mở http://127.0.0.1:3100. Đăng ký luôn mở: bấm "Chưa có tài khoản
 ### Nhiều người chơi cùng thấy nhau
 
 Người chơi cùng bản đồ thấy nhau (WebSocket tại `/ws`) và chat bằng phím `/` hoặc nút 💬 (`/help` để xem lệnh). Quái do server quản lý (cùng một con quái, cùng máu cho mọi người trong map; ai góp từ 10% máu trở lên đều nhận thưởng). Không nối được WebSocket thì game tự chạy chế độ riêng lẻ như trước. Có đội nhóm (chia kinh nghiệm), giao dịch trực tiếp giữa hai người và chợ người chơi trong làng (bấm vào người chơi khác để mời; nút 👥 và 🛒 trên thanh menu).
+**Chiến đấu do server tính** (sát thương, máu, MP, thể lực, buff, thú / bóng ma, đòn trùm): client chỉ gửi ý định và vẽ kết quả, xem `docs/chien-dau-server.md`. Kiểm thử: `npm run check:combat`, `npm run check:combat-e2e`.
 Khi chạy sau Nginx, dùng `deploy/nginx-anphong.conf` mới (có khối `location /ws`). Thiết kế và tiến độ: `docs/KE_HOACH_DA_NGUOI_CHOI.md`.
 
 ### Database
@@ -103,7 +104,7 @@ Trên máy tính, muốn thử giao diện điện thoại thì thêm `?touch=1`
   - Học kỹ năng tốn 1 điểm cho mỗi lần cộng cấp, tối đa cấp 10.
   - Mỗi cấp: sức mạnh +5%. Cấp 10: hồi chiêu -15%.
   - Cấp 5 và cấp 10 mở thêm hiệu ứng riêng của từng kỹ năng.
-  - Tẩy điểm ở Hội trưởng Khải (tốn 100 xu × cấp nhân vật).
+  - Tẩy điểm ở Hội trưởng Khải (tốn 50 lần vàng một quái cùng cấp, xem `resetPointsCost` trong balance.js).
 - Thanh kỹ năng có 4 ô thường và 1 ô tuyệt kỹ, tự chọn kỹ năng đặt vào ô trong tab Kỹ năng.
 
 ### Class đặc biệt Toàn Năng và mật mã
@@ -159,6 +160,7 @@ npm run giftcode -- remove QUA-TET
 
 ## Tự sửa game
 
+- **Cân bằng sức mạnh (một nguồn duy nhất)**: `shared/balance.js`. Chỉ số người chơi chuẩn theo cấp (`REF`), ba núm độ khó tăng dần theo cấp (`hitsToKill`, `threat`, `killsPerLevel`, cộng `mobReduce`), hệ số hạng quái (`GRADE`), ngân sách trang bị, vai trò class, tỉ lệ thú / bóng ma đều ở đó. Máu / công / thủ / kinh nghiệm của từng con quái và chỉ số trang bị thường được **sinh** từ file này (không viết tay trong file chương); muốn game khó hơn hay dễ hơn thì sửa balance.js rồi chạy `npm run check:balance`.
 - **Cân chỉnh**: sửa các file trong `shared/data/` (xem bảng *Cấu trúc thư mục* bên dưới): class ở `classes.js`, kỹ năng ở `skills.js`, vật phẩm ở `items.js`, phẩm chất / nâng cấp ở `equipment.js`, quái ở `monsters.js`, NPC ở `npcs.js`, nhiệm vụ trong `quests/`.
 - **Bản đồ**: sửa file chữ trong `shared/maps/`. Ký hiệu:
 
@@ -181,6 +183,7 @@ Sửa xong thì tải lại trang là thấy bản đồ mới. Riêng các file
 ```
 shared/                 Dữ liệu + luật tính toán dùng chung cho server và trình duyệt (biến GameData)
   core.js               Hằng số chung, công thức kinh nghiệm, hạng thợ săn
+  balance.js            NGUỒN DUY NHẤT cho cân bằng: người chơi chuẩn, độ khó theo cấp, hạng quái, ngân sách trang bị, thú, bóng ma
   index.js              Server nạp file này (danh sách file theo đúng thứ tự)
   data/                 Bảng dữ liệu để cân chỉnh game
     classes.js skills.js items.js equipment.js monsters.js npcs.js maps.js

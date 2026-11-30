@@ -102,4 +102,20 @@ function salvageStones(inst) {
   return base + Math.floor((inst.plus || 0) / 2);
 }
 
-module.exports = { bagFree, countItem, slotsNeeded, addItem, addInst, instName, removeItem, bagEntry, giveItem, qualityColor, LOOT_TTL, LOOT_MAX, pruneLoot, dropLoot, reforgeCost, salvageStones };
+// Trừ `n` đá (quy ra đá thường): dùng đá thường trước, thiếu thì dùng đá bậc cao từ thấp lên cao;
+// phần dư của viên bậc cao được trả lại bằng đá thường. Gọi sau khi đã kiểm G.stoneTotal(p) >= n.
+const STONE_ORDER = ['da_cuong_hoa', 'da_cuong_hoa_trung', 'da_cuong_hoa_cao', 'da_cuong_hoa_than_thoai'];
+function spendStones(p, n) {
+  let need = n;
+  for (const id of STONE_ORDER) {
+    if (need <= 0) break;
+    const v = G.STONE_VALUE[id], have = countItem(p, id);
+    if (!have) continue;
+    const use = Math.min(have, Math.ceil(need / v));
+    removeItem(p, id, use);
+    need -= use * v;
+  }
+  if (need < 0) addItem(p, 'da_cuong_hoa', -need);   // trả lại phần dư
+}
+
+module.exports = { spendStones, bagFree, countItem, slotsNeeded, addItem, addInst, instName, removeItem, bagEntry, giveItem, qualityColor, LOOT_TTL, LOOT_MAX, pruneLoot, dropLoot, reforgeCost, salvageStones };

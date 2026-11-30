@@ -15,8 +15,10 @@ WorldScene.mix(class WorldCombat {
     const crit = Math.random() * 100 < Math.min(90, st.crit + bt.crit);
     if (crit) {
       // Nội tại Sát Thủ "Bóng Tối": chí mạng đầu tiên sau kỹ năng lướt gây 250%
-      if (this.shadowCrit && this.hasPassive('sat_thu')) { dmg *= 2.5; this.shadowCrit = false; }
-      else dmg *= this.hasPassive('cung_thu') ? 1.8 : 1.6;
+      // Hệ số chí mạng cơ bản (+ Sát thương chí mạng từ trang bị, xem GameData.calcStats → critDmg)
+      const cd = (st.critDmg || 0) / 100;
+      if (this.shadowCrit && this.hasPassive('sat_thu')) { dmg *= 2.5 + cd; this.shadowCrit = false; }
+      else dmg *= (this.hasPassive('cung_thu') ? 1.8 : 1.6) + cd;
     }
     return { dmg: Math.round(dmg), crit };
   }
@@ -30,6 +32,7 @@ WorldScene.mix(class WorldCombat {
     const sta = this.attackStaminaCost();
     if (!this.canSpendStamina(sta)) { this.cooldowns.atk = time + 250; return; }
     this.spendStamina(sta);
+    if (this.serverCombat()) Realtime.send({ t: 'swing' });   // server trừ thể lực thật và giữ nhịp đánh
     this.cooldowns.atk = time + w.cooldown * fast;
     this.attackAnim(time, w.cooldown * fast);
     this.swing();
@@ -136,6 +139,25 @@ WorldScene.mix(class WorldCombat {
   damageMonster(m, mult, extra = {}) {
     if (!m.alive) return;
     const now = this.time.now;
+    // Chiến đấu do SERVER tính: client chỉ báo "đòn này trúng quái u" (kèm id kỹ năng và nhát nào). Sát thương, chí mạng,
+    // buff, hút máu, hiệu ứng khống chế đều do server tính và trả về qua gói mhit. Thú / bóng ma / phản đòn cũng do server.
+    if (this.serverCombat() && m.net) {
+      if (extra.pet || extra.shadow || extra.reflect) return;
+      this.lastHitMob = m; this.lastHitAt = now;
+      // Phản hồi TỨC THÌ (không chờ vòng mạng): chớp quái, tia lửa, âm thanh. Số sát thương thật tới theo mhit; netHitFx
+      // sẽ bỏ qua phần hiệu ứng đã vẽ (hàng đợi m.predQ, quá 800 ms thì coi như server không nhận đòn đó).
+      if (!extra.isChain && !m.def.passive) {
+        (m.predQ = m.predQ || []).push(now);
+        if (m.predQ.length > 12) m.predQ.shift();
+        m.flashUntil = now + 80;
+        this.hitFx(m.sprite.x, m.sprite.body.center.y, false, extra.dir || Math.sign(m.sprite.x - this.player.x) || 1);
+        Sound.play('hit');
+      }
+      Realtime.send({ t: 'hit', u: m.uid, id: extra.id || undefined, w: extra.isChain ? 'ch' : extra.w || undefined,
+        dir: extra.dir || Math.sign(m.sprite.x - this.player.x) || 1 });
+      this.damageChain(m, extra);
+      return;
+    }
     // Hiệu ứng kỹ năng: nhân sức mạnh lên quái đang chậm / dưới ngưỡng máu (buff "exec")
     if (extra.vsSlowed && ((m.slowUntil || 0) > now || (m.freezeUntil || 0) > now)) mult *= extra.vsSlowed;
     if (!extra.pet && !extra.shadow && !extra.reflect && !extra.isChain) {
@@ -282,6 +304,7 @@ WorldScene.mix(class WorldCombat {
 
   // src: quái gây sát thương (mặc định = mon). Đạn của trùm truyền owner vào src (không truyền vào mon để khỏi bị phản sát thương).
   hurtPlayer(atk, dir, push = 260, mon = null, src = mon) {
+    if (this.serverCombat()) return;   // server tính trúng / sát thương và gửi php (xem svcombat.js onPlayerHit)
     const now = this.time.now;
     if (now < this.invulnUntil || this.dashing) return;
     const fxNow = this.playerFx();
@@ -385,6 +408,7 @@ WorldScene.mix(class WorldCombat {
 
   // Hết 5 giây bất tử: máu vẫn ≤ 0 (chưa kịp hồi) thì mới thật sự gục
   lastStandExpire(now) {
+    if (this.serverCombat()) return;   // gục hay không do server quyết định (pdie)
     if (!this.lastStandUntil || now < this.lastStandUntil) return;
     this.lastStandUntil = 0;
     if (App.hp <= 0 && !this.dead) this.die();

@@ -52,7 +52,7 @@
   function calcStats(player, opts = {}) {
     const lv = player.level;
     const p = player.points;
-    const eq = { hp: 0, mp: 0, atk: 0, def: 0, crit: 0, lifesteal: 0, cdr: 0, speed: 0, boss: 0, goldfind: 0, expfind: 0, sta: 0, staRegen: 0, skill: 0 };
+    const eq = { hp: 0, mp: 0, atk: 0, def: 0, crit: 0, critdmg: 0, lifesteal: 0, cdr: 0, speed: 0, boss: 0, goldfind: 0, expfind: 0, sta: 0, staRegen: 0, skill: 0 };
     for (const slot of SLOTS) {
       const it = player.equip[slot];
       if (!it || G.isBroken(it)) continue;   // món hỏng: không cộng chỉ số
@@ -68,13 +68,23 @@
     // Chức nghiệp 2 không khai báo curve riêng: lấy đường cong class nền rồi nhân EVOLUTION_MUL (×1.3).
     const sc = player.school && SCHOOLS[player.school];
     const base = sc && sc.base && SCHOOLS[sc.base];
-    const cv = (sc && sc.curve) || (base && base.curve) || G.NOVICE_CURVE;
     const evoMul = sc && sc.evolved ? G.EVOLUTION_MUL : 1;
-    const lvl = (a) => (a[0] + a[1] * (lv - 1)) * evoMul;
-    let hp = lvl(cv.hp) + p.vit * 10 + eq.hp;
-    let mp = lvl(cv.mp) + p.spi * 6 + eq.mp;
-    let atk = lvl(cv.atk) + p.str * 2 + eq.atk;
-    let def = lvl(cv.def) + Math.floor(p.vit * 0.8) + eq.def;
+    let hp, mp, atk, def;
+    if (sc && sc.role) {
+      // Đã chọn class: chỉ số gốc = REF × tỉ lệ × vai trò; mỗi điểm tiềm năng là một tỉ lệ cố định của REF (xem shared/balance.js)
+      const role = sc.role, P = G.POINT;
+      hp = G.classBase(role, 'hp', lv) * evoMul + p.vit * P.hp * G.ref('hp', lv) + eq.hp;
+      mp = G.classBase(role, 'mp', lv) * evoMul + p.spi * P.mp * G.ref('mp', lv) + eq.mp;
+      atk = G.classBase(role, 'atk', lv) * evoMul + p.str * P.atk * G.ref('atk', lv) + eq.atk;
+      def = G.classBase(role, 'def', lv) * evoMul + p.vit * P.def * G.ref('def', lv) + eq.def;
+    } else {
+      // Chưa chọn class (cấp 1–4): đường cong chung, giữ công thức cũ cho người mới
+      const cv = G.NOVICE_CURVE, lvl = (a) => a[0] + a[1] * (lv - 1);
+      hp = lvl(cv.hp) + p.vit * 10 + eq.hp;
+      mp = lvl(cv.mp) + p.spi * 6 + eq.mp;
+      atk = lvl(cv.atk) + p.str * 2 + eq.atk;
+      def = lvl(cv.def) + Math.floor(p.vit * 0.8) + eq.def;
+    }
     let crit = 3 + p.agi * 0.4 + eq.crit;
     const perkMul = { hp: 1, mp: 1, atk: 1, def: 1 };
     const perkAdd = { crit: 0, boss: 0, cdr: 0, goldfind: 0, expfind: 0, skill: 0, speed: 0, lifestealAdd: 0 };
@@ -148,7 +158,7 @@
     return {
       maxHp: Math.round(hp), maxMp: Math.round(mp), atk: Math.round(atk), def: Math.round(def),
       maxSta: Math.round((G.STAMINA.base + G.STAMINA.perLevel * (lv - 1) + G.STAMINA.perAgi * (p.agi || 0)) * staMul * (sc && sc.bonus && sc.bonus.sta ? sc.bonus.sta : 1)) + eq.sta + (fu ? fu.sta : 0),
-      crit: Math.min(60, r1(crit)), speed: speedFinal, skillMul, costMul, wtype,
+      crit: Math.min(60, r1(crit)), critDmg: Math.min(120, r1(eq.critdmg)), speed: speedFinal, skillMul, costMul, wtype,
       // Số bậc nhiễm đang mang — client đọc để chặn hồi máu ngoài giao chiến và hiện cảnh báo
       nhiem,
       // Hệ số hồi thể lực (Cánh): 0 = không có gì, 15 = hồi nhanh thêm 15%

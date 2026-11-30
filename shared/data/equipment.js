@@ -14,16 +14,20 @@
   // Tỉ lệ phẩm chất khi rơi: [thường, tốt, hiếm, huyền thoại]
   const QUALITY_ODDS = { normal: [0.62, 0.30, 0.07, 0.01], boss: [0, 0, 0.8, 0.2] };
 
+  const AFF_MIN = (l, k) => Math.max(1, Math.round(G.gearBudget(k, l) * 0.05));
+  const AFF_MAX = (l, k) => Math.max(2, Math.round(G.gearBudget(k, l) * 0.12));
   // Dòng phụ: giá trị ngẫu nhiên trong khoảng [min, max], tăng theo cấp món đồ
   const AFFIXES = {
-    hp: { name: 'Máu', min: (l) => 8 + l * 5, max: (l) => 16 + l * 9 },
-    mp: { name: 'Năng lượng', min: (l) => 5 + l * 3, max: (l) => 10 + l * 5 },
-    atk: { name: 'Tấn công', min: (l) => 1 + l * 0.5, max: (l) => 2 + l * 1.1 },
-    def: { name: 'Phòng thủ', min: (l) => 1 + l * 0.4, max: (l) => 2 + l * 0.8 },
+    // Dòng phụ chỉ số chính (máu, năng lượng, công, thủ): mỗi dòng bằng 5–12% ngân sách chỉ số đó của cả bộ đồ cùng cấp (balance.js)
+    hp: { name: 'Máu', min: (l) => AFF_MIN(l, 'hp'), max: (l) => AFF_MAX(l, 'hp') },
+    mp: { name: 'Năng lượng', min: (l) => AFF_MIN(l, 'mp'), max: (l) => AFF_MAX(l, 'mp') },
+    atk: { name: 'Tấn công', min: (l) => AFF_MIN(l, 'atk'), max: (l) => AFF_MAX(l, 'atk') },
+    def: { name: 'Phòng thủ', min: (l) => AFF_MIN(l, 'def'), max: (l) => AFF_MAX(l, 'def') },
     crit: { name: 'Chí mạng', unit: '%', min: () => 1, max: (l) => Math.min(15, 2 + l * 0.25) },
     lifesteal: { name: 'Hút máu', unit: '%', min: () => 1, max: (l) => Math.min(6, 2 + l * 0.15) },
     cdr: { name: 'Giảm hồi chiêu', unit: '%', min: () => 2, max: (l) => Math.min(12, 4 + l * 0.4) },
     speed: { name: 'Tốc chạy', min: () => 4, max: (l) => 8 + l },
+    critdmg: { name: 'Sát thương chí mạng', unit: '%', min: () => 4, max: (l) => Math.min(40, 8 + l * 0.35) },
     boss: { name: 'Sát thương lên trùm', unit: '%', min: () => 3, max: (l) => Math.min(20, 6 + l * 0.6) },
     goldfind: { name: 'Xu rơi thêm', unit: '%', min: () => 5, max: (l) => Math.min(25, 12 + l) },
     expfind: { name: 'Kinh nghiệm thêm', unit: '%', min: () => 3, max: (l) => Math.min(15, 6 + l * 0.5) },

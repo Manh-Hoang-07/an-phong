@@ -60,6 +60,12 @@ const players = new Map();   // userId → entry
 const loading = new Map();   // chống đọc trùng khi hai yêu cầu cùng tới lúc chưa có trong bộ nhớ
 let migrate = (p) => p;
 let onEvict = () => {};
+// Cầu nối với trạng thái chiến đấu do server giữ (realtime/cstate.js): pull ghi máu / MP thật vào p TRƯỚC hành động,
+// push đọc phần hành động đã đổi SAU hành động. Mọi đường sửa nhân vật (HTTP, xplayer.mutate) đều đi qua begin / commit nên tự có.
+let combatBridge = null;
+function setBridge(b) { combatBridge = b; }
+// Nhân vật trong bộ nhớ (không nạp từ DB): null nếu chưa nạp. Dùng cho vòng chiến đấu thời gian thực.
+function peekPlayer(userId) { const e = players.get(userId); return e ? e.p : null; }
 
 function configure(opts) {
   if (opts.migrate) migrate = opts.migrate;
@@ -106,6 +112,7 @@ function begin(userId) {
   const e = players.get(userId);
   if (!e) return null;
   e.busy++;
+  if (combatBridge) { try { combatBridge.pull(userId, e.p); } catch (err) { console.error('Cầu nối chiến đấu (pull) lỗi:', err.message); } }
   return e.last;
 }
 function end(userId) { const e = players.get(userId); if (e && e.busy > 0) e.busy--; }
@@ -118,6 +125,7 @@ function end(userId) { const e = players.get(userId); if (e && e.busy > 0) e.bus
 function commit(userId) {
   const e = players.get(userId);
   if (!e) return null;
+  if (combatBridge) { try { combatBridge.push(userId, e.p); } catch (err) { console.error('Cầu nối chiến đấu (push) lỗi:', err.message); } }
   const parts = sections.split(e.p);
   const strings = {};
   const base = e.rev;
@@ -257,5 +265,5 @@ function stop() { for (const t of timers) clearInterval(t); timers = []; }
 module.exports = {
   configure, start, stop,
   getSession, dropSession, dropUserSessions,
-  getPlayer, getRev, isBusy, isLoaded, begin, end, commit, rollback, markDirty, saveNow, flushAll,
+  getPlayer, peekPlayer, setBridge, getRev, isBusy, isLoaded, begin, end, commit, rollback, markDirty, saveNow, flushAll,
 };

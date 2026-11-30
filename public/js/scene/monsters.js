@@ -262,10 +262,19 @@ WorldScene.mix(class WorldMonsters {
       if (m.onScreen === false || ++this.otherFxN > 8) { this.drawMonsterBar(m); return; }
     }
     this.floatText(s.x + Phaser.Math.Between(-8, 8), this.monsterTop(m) - 4, (crit ? '💥' : '') + ev.d, crit ? '#ffd740' : mine ? '#ffffff' : '#b0bec5', crit ? 20 : 15);
-    m.flashUntil = this.time.now + 80;
-    this.hitFx(s.x, s.body.center.y, crit, ev.dir || 1);
+    // Đòn của mình đã được vẽ tức thì lúc đánh (combat.js damageMonster): chỉ bổ sung phần chí mạng, không vẽ lại tia lửa / âm thanh
+    let predicted = false;
+    if (mine && m.predQ && m.predQ.length) {
+      const t = this.time.now;
+      while (m.predQ.length && t - m.predQ[0] > 800) m.predQ.shift();
+      predicted = m.predQ.length > 0 && !!m.predQ.shift();
+    }
+    if (!predicted || crit) {
+      m.flashUntil = this.time.now + 80;
+      this.hitFx(s.x, s.body.center.y, crit, ev.dir || 1);
+      if (mine) Sound.play(crit ? 'crit' : 'hit');
+    }
     if (m.sheet && m.state === 'move' && ev.hp > 0) { m.hitUntil = this.time.now + 220; s.play(`mb_${m.sheet}_hit`, true); }
-    if (mine) Sound.play(crit ? 'crit' : 'hit');
     this.drawMonsterBar(m);
   }
 

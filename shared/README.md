@@ -37,6 +37,7 @@ node server/tools/check/check-shared-order.js
 ```
 shared/
   core.js                  GameData rỗng + công thức chung (expToNext, interp, mitigate...)
+  balance.js               NGUỒN DUY NHẤT cho cân bằng (REF, KNOB độ khó tăng dần, GRADE, ngân sách trang bị...). Chỉ số quái / trang bị sinh từ đây
   index.js                 danh sách nạp cho server — ĐỐI CHIẾU với public/index.html
   data/
     classes.js             SCHOOLS, AWAKENS — tên class, nhánh tiến hóa

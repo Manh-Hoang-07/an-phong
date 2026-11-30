@@ -29,8 +29,8 @@
   // Giữ tên cũ cho nơi gọi chưa đổi: chỉ số của linh thú đang chọn
   function summonStats(player) { return summonUnitStats(player, summonChoice(player)); }
   // Kinh nghiệm lên cấp của linh thú / bóng ma (người chơi dùng expToNext trong core)
-  function summonExpToNext(lv) { return Math.floor(60 * Math.pow(lv, 1.5)); }
-  function shadowExpToNext(lv) { return Math.floor(55 * Math.pow(lv, 1.5)); }
+  function summonExpToNext(lv) { return Math.floor(G.COMPANION_EXP.summon * Math.pow(lv, G.COMPANION_EXP.pow)); }
+  function shadowExpToNext(lv) { return Math.floor(G.COMPANION_EXP.shadow * Math.pow(lv, G.COMPANION_EXP.pow)); }
   // Mỗi lần chỉ gọi 1 linh thú (người chơi chọn con nào); cấp kỹ năng th5 chỉ tăng sức mạnh linh thú
   function summonCount(player) { return ((player.skills && player.skills.th5) || 0) >= 1 ? 1 : 0; }
   // Linh thú đang được chọn (mặc định con đầu tiên)

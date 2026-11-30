@@ -19,6 +19,7 @@
  *  11. logic/*         hàm suy ra từ dữ liệu ở trên (không khai báo dữ liệu mới)
  */
 require('./core');
+require('./balance');
 
 // ---- Class: mỗi chủ đề một file. schools phải nạp trước vì skills / items đọc tên class
 require('./data/classes/schools');
