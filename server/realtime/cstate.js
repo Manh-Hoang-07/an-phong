@@ -103,10 +103,13 @@ const bridge = {
     // Hành động đổi p.hp / p.mp (thuốc, chết, dung hợp, hồi sinh...): áp phần chênh vào trạng thái thật,
     // để máu bị trừ giữa chừng (quái đánh trong lúc hành động chạy) không bị ghi đè.
     const dh = (p.hp | 0) - cs.pulledHp, dm = (p.mp | 0) - cs.pulledMp;
-    const hpBefore = cs.hp;
+    const hpBefore = cs.hp, mpBefore = cs.mp;
     refresh(cs, p);
-    if (dh) cs.hp = Math.max(0, Math.min(cs.maxHp, cs.hp + dh));
-    if (dm) cs.mp = Math.max(0, Math.min(cs.maxMp, cs.mp + dm));
+    // Cộng phần chênh vào giá trị TRƯỚC khi refresh kẹp theo trần mới. Nếu cộng vào giá trị đã bị kẹp thì khi trần máu
+    // giảm (hết biến hình, đổi Ấn) phần máu bị cắt sẽ bị trừ hai lần: hành động đã quy máu theo tỉ lệ rồi (p.hp mới),
+    // nên chênh lệch dh đã bao gồm cả phần giảm do trần.
+    if (dh) cs.hp = Math.max(0, Math.min(cs.maxHp, hpBefore + dh));
+    if (dm) cs.mp = Math.max(0, Math.min(cs.maxMp, mpBefore + dm));
     if (cs.dead && cs.hp > 0 && dh > 0) revive(cs);   // hành động `die` đã đưa nhân vật về trạng thái sống
     p.hp = Math.max(cs.dead ? 0 : 1, Math.round(cs.hp)); p.mp = Math.round(cs.mp);
     cs.pulledHp = p.hp; cs.pulledMp = p.mp;
