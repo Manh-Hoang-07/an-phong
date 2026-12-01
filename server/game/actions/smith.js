@@ -2,7 +2,7 @@
 /* Luật chơi phía server · Hành động thợ rèn: nâng cấp, tẩy luyện, phân rã. */
 const G = require('../../../shared');
 const { fail } = require('../core/util');
-const { addItem, bagEntry, reforgeCost, salvageStones, spendStones } = require('../core/inventory');
+const { addItem, bagEntry, countItem, removeItem, reforgeCost, salvageStones, spendStones } = require('../core/inventory');
 const { clampHpMp } = require('../core/progress');
 const { roleHere } = require('../core/quests');
 
@@ -133,6 +133,48 @@ const actions = {
     clampHpMp(p);
     ev.push({ t: 'msg', text: `Khắc ấn xong ${def.name}: ${extra.map(([k, v]) => `${G.statLabel(k)} +${v}${G.statUnit(k)}`).join(', ')} (dòng thứ ${target.aff.length}, vĩnh viễn).`, color: '#ffd54f' });
   },
+};
+
+// Khảm kỹ năng: gắn một kỹ năng thường (kể cả của class khác, không cần đã học) vào món trang bị phẩm chất Tốt trở lên.
+// Tốn 1 Sách Kỹ Năng đúng kỹ năng (sách có từ nhiệm vụ của Sư phụ kỹ năng hoặc mua / đổi của người chơi khác) + xu, đá.
+// Mặc món này thì dùng được kỹ năng ở ô V (gearSkill). Kỹ năng khảm không tính vào giới hạn số kỹ năng học.
+actions.socket = function socket(p, a, ev) {
+  if (!roleHere(p, 'smith')) fail('Hãy đến gặp Thợ rèn.');
+  const target = a.slot ? p.equip[a.slot] : bagEntry(p, a.uid);
+  if (!target) fail('Không có trang bị.');
+  G.normalizeInst(target);
+  const skillId = String(a.skill || '');
+  const why = G.socketBlock(target, skillId);
+  if (why) fail(why);
+  const book = G.skillBookId(skillId);
+  if (!G.ITEMS[book]) fail('Chưa có sách cho kỹ năng này.');
+  if (countItem(p, book) < 1) fail(`Cần 1 ${G.ITEMS[book].name} trong túi.`);
+  const cost = G.socketCost(target);
+  if (p.gold < cost.gold) fail('Không đủ xu.');
+  if (G.stoneTotal(p) < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
+  removeItem(p, book, 1);
+  p.gold -= cost.gold;
+  spendStones(p, cost.stones);
+  target.socketSkill = skillId;
+  ev.push({ t: 'msg', text: `Đã khảm ${G.SKILLS[skillId].name} vào ${G.ITEMS[target.id].name} (-${cost.gold} xu, -${cost.stones} đá, -1 sách). Mặc món này để dùng ở ô ${G.GEAR_SKILL_KEY}.`, color: '#ffd54f' });
+};
+
+// Tháo kỹ năng đã khảm: tốn xu và đá như tẩy luyện, không hoàn sách. Món độc nhất có sẵn kỹ năng (grantsSkill) không tháo được.
+actions.unsocket = function unsocket(p, a, ev) {
+  if (!roleHere(p, 'smith')) fail('Hãy đến gặp Thợ rèn.');
+  const target = a.slot ? p.equip[a.slot] : bagEntry(p, a.uid);
+  if (!target) fail('Không có trang bị.');
+  G.normalizeInst(target);
+  const why = G.unsocketBlock(target);
+  if (why) fail(why);
+  const cost = G.unsocketCost(target);
+  if (p.gold < cost.gold) fail('Không đủ xu.');
+  if (G.stoneTotal(p) < cost.stones) fail(`Cần ${cost.stones} Đá cường hóa.`);
+  p.gold -= cost.gold;
+  spendStones(p, cost.stones);
+  const name = G.SKILLS[target.socketSkill] ? G.SKILLS[target.socketSkill].name : target.socketSkill;
+  delete target.socketSkill;
+  ev.push({ t: 'msg', text: `Đã tháo ${name} khỏi ${G.ITEMS[target.id].name} (-${cost.gold} xu, -${cost.stones} đá, sách không hoàn lại).`, color: '#ffb74d' });
 };
 
 module.exports = actions;

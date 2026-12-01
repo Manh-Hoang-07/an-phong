@@ -10,7 +10,7 @@
     const items = [];
     if (S.smithTab !== 'salvage') for (const s of G.SLOTS) if (p.equip[s]) items.push({ where: 'equip', key: s, entry: p.equip[s], tag: 'Đang mặc' });
     for (const e of p.bag) if (G.ITEMS[e.id].slot) items.push({ where: 'bag', key: e.uid, entry: e, tag: 'Trong túi' });
-    const tabs = [['upgrade', '⚒️ Nâng cấp'], ['reforge', '🔮 Tẩy luyện'], ['seal', '🔏 Khắc ấn'], ['repair', '🔧 Sửa chữa'], ['salvage', '♻️ Phân rã']]
+    const tabs = [['upgrade', '⚒️ Nâng cấp'], ['reforge', '🔮 Tẩy luyện'], ['seal', '🔏 Khắc ấn'], ['socket', '💠 Khảm kỹ năng'], ['repair', '🔧 Sửa chữa'], ['salvage', '♻️ Phân rã']]
       .map(([k, n]) => `<button class="btn small ${S.smithTab === k ? 'primary' : ''}" data-act="smith_tab" data-tab="${k}">${n}</button>`).join(' ');
     let html = `<div class="row" style="margin-bottom:8px">${tabs}<span style="margin-left:auto">🪙 <b class="gold">${fmt(p.gold)}</b> · 💎 <b>${stones}</b></span></div><div class="cols"><div class="list">`;
     if (!items.length) html += '<p class="muted">Không có trang bị nào.</p>';
@@ -32,6 +32,7 @@
         upgrade: 'Chọn trang bị bên trái để nâng cấp. Mỗi cấp +8% chỉ số chính.',
         reforge: 'Tẩy luyện gieo lại toàn bộ dòng phụ của đồ Tốt, Hiếm, Huyền thoại (giữ nguyên số dòng). Có thể ra tốt hơn hoặc tệ hơn.',
         seal: `Khắc ấn: đồ đạt độ hoàn hảo ${G.PERFECT_MIN}% trở lên được thêm 1 dòng phụ thứ tư, vĩnh viễn. Mỗi món chỉ khắc ấn một lần.`,
+        socket: `Khảm kỹ năng: gắn 1 kỹ năng thường (kể cả của class khác) vào đồ Tốt trở lên, dùng ở ô ${G.GEAR_SKILL_KEY} khi đang mặc. Tốn 1 Sách Kỹ Năng của chính kỹ năng đó. Kỹ năng khảm không tính vào giới hạn số kỹ năng học; chỉ một kỹ năng khảm có tác dụng cùng lúc.`,
         repair: 'Sửa chữa đưa độ bền về 100%. Tốn xu + Đá cường hóa theo phần độ bền còn thiếu. Món đã hỏng (0%) vẫn sửa được, chỉ tốn nhất.',
         salvage: 'Phân rã đồ trong túi để lấy Đá cường hóa: Thường 0–1, Tốt 1, Hiếm 3, Huyền thoại 6 viên, cộng thêm theo cấp nâng.',
       }[S.smithTab];
@@ -65,6 +66,8 @@
           <div>Chi phí: <span class="${p.gold >= c.gold ? '' : 'bad'}">${fmt(c.gold)} xu</span>, <span class="${stones >= c.stones ? '' : 'bad'}">${c.stones} đá cường hóa</span></div>
           <div class="row" style="margin-top:10px"><button class="btn primary" data-act="reforge" ${p.gold >= c.gold && stones >= c.stones ? '' : 'disabled'}>🔮 Tẩy luyện</button></div></div>`;
       }
+    } else if (S.smithTab === 'socket') {
+      html += socketHtml(p, e, stones);
     } else if (S.smithTab === 'repair') {
       const c = G.repairCost(e);
       if (G.durInfinite(G.ITEMS[e.id])) html += '<div class="detail muted">Món này có độ bền vô hạn, không bao giờ hao mòn.</div>';
@@ -94,6 +97,26 @@
     }
     html += '</div></div>';
     return ['Thợ rèn Thiết', html];
+  }
+  // Tab Khảm kỹ năng: đồ chưa khảm thì liệt kê sách kỹ năng trong túi; đồ đã khảm thì cho tháo
+  function socketHtml(p, e, stones) {
+    if (e.socketSkill) {
+      const sk = G.SKILLS[e.socketSkill], c = G.unsocketCost(e), why = G.unsocketBlock(e);
+      let h = `<div class="detail"><div>Đã khảm: <b class="gold">${esc(sk ? sk.name : e.socketSkill)}</b>. Mặc món này để dùng ở ô ${G.GEAR_SKILL_KEY}.</div>`;
+      if (why) return h + `<div class="muted">${esc(why)}</div></div>`;
+      return h + `<div>Tháo: <span class="${p.gold >= c.gold ? '' : 'bad'}">${fmt(c.gold)} xu</span>, <span class="${stones >= c.stones ? '' : 'bad'}">${c.stones} đá cường hóa</span>. Sách không được hoàn lại.</div>
+        <div class="row" style="margin-top:10px"><button class="btn" data-act="unsocket" ${p.gold >= c.gold && stones >= c.stones ? '' : 'disabled'}>🔓 Tháo kỹ năng</button></div></div>`;
+    }
+    const c = G.socketCost(e);
+    const books = p.bag.filter(b => G.ITEMS[b.id].kind === 'skill_book' && G.SKILLS[G.ITEMS[b.id].skill] && !G.SKILLS[G.ITEMS[b.id].skill].ult);
+    // Kiểm điều kiện của MÓN (phẩm chất, món đặc biệt...) bằng một kỹ năng thường bất kỳ hợp lệ
+    const probe = books.length ? G.ITEMS[books[0].id].skill : Object.keys(G.SKILLS).find(id => !G.SKILLS[id].ult && !G.SKILLS[id].superUlt);
+    const why = G.socketBlock(e, probe);
+    if (why) return `<div class="detail muted">${esc(why)}</div>`;
+    if (!books.length) return '<div class="detail muted">Trong túi chưa có Sách Kỹ Năng nào. Nhận sách từ nhiệm vụ của Sư phụ kỹ năng, hoặc mua / đổi của người chơi khác.</div>';
+    const ok = p.gold >= c.gold && stones >= c.stones;
+    return `<div class="detail"><div>Chi phí mỗi lần khảm: <span class="${p.gold >= c.gold ? '' : 'bad'}">${fmt(c.gold)} xu</span>, <span class="${stones >= c.stones ? '' : 'bad'}">${c.stones} đá cường hóa</span> và 1 sách. Kỹ năng ở ô ${G.GEAR_SKILL_KEY} có cấp theo cấp nhân vật.</div>` +
+      books.map(b => { const sk = G.SKILLS[G.ITEMS[b.id].skill]; const mine = G.availableSkills(p).includes(G.ITEMS[b.id].skill); return `<div class="row" style="margin-top:6px"><span style="flex:1">📘 ${esc(sk.name)} ×${b.qty}${mine ? ' <span class="muted">(class mình, nên học thay vì khảm)</span>' : ''}</span><button class="btn small primary" data-act="socket" data-skill="${G.ITEMS[b.id].skill}" ${ok ? '' : 'disabled'}>💠 Khảm</button></div>`; }).join('') + '</div>';
   }
   function upgradeResult(ev) { S.lastUpgrade = ev; setTimeout(() => { S.lastUpgrade = null; }, 2500); }
 

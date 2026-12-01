@@ -149,6 +149,11 @@
       end: ['Hội trưởng Khải: Bảng truy nã sạch rồi. Cậu xứng đáng với danh hiệu này.'],
       obj: { kill: { sat_thu_bong_toi: 10 } }, reward: { exp: sx(26, 'elite'), gold: G.questGold(26, 'elite'), title: 'Thợ Săn Truy Nã', items: [['binh_mau_dac', 5]] } },
 
+    { id: 'p7-3', name: 'Lá thư của Lam Sương', npc: 'lao_su', req: ['p7-2'],
+      start: ['Hội trưởng Khải: Có tin Lam Sương làm rơi một lá thư khi gục ở Kho Bạc. Hắc Nguyệt chưa kịp thu hồi.', 'Hội trưởng Khải: Quay lại hạ cô ta lần nữa và mang lá thư về. Tôi muốn biết bọn chúng định làm gì với Cổng Vĩnh Hằng.'],
+      end: ['Hội trưởng Khải: Chữ run lẩy bẩy... Cô ta viết cho Vy. Tôi sẽ chuyển tận tay, còn đây là phần thưởng của cậu.'],
+      obj: { collect: { thu_lam_suong: 1 } }, reward: { exp: sx(26, 'boss'), gold: G.questGold(26, 'boss'), items: [['sach_tiem_nang', 1], ['da_cuong_hoa_cao', 3]] } },
+
     // ---- Nhật ký người Số 3 (Lữ khách)
     { id: 'p8-1', name: 'Nhật ký người Số 3 (1)', npc: 'lu_khach', req: ['c4q5'],
       start: ['Lữ khách: Ta từng viết nhật ký khi còn trong Hệ thống. Nhiều trang rơi trong Thư Viện, hóa thành Linh Hồn Ký Ức.', 'Lữ khách: Hạ 15 con để ta lấy lại những gì còn sót.'],
@@ -158,6 +163,11 @@
       start: ['Lữ khách: Trang cuối của nhật ký nằm trong tay Thủ Thư Vô Diện ở Đỉnh Tháp. Hắn đọc từng chữ rồi xóa nó.', 'Lữ khách: Hạ 4 tên Thủ Thư. Ta muốn đọc trang đó trước khi quên.'],
       end: ['Lữ khách: Trang cuối chỉ có một dòng: "Hãy là người chơi đầu tiên không bị nuốt." Cậu đã làm được rồi.'],
       obj: { kill: { thu_thu_vo_dien: 4 } }, reward: { exp: sx(38, 'boss'), gold: G.questGold(38, 'boss'), title: 'Người Đọc Ký Ức', items: [['sach_tiem_nang', 2]] } },
+
+    { id: 'p8-3', name: 'Nhật ký người Số 3 (3)', npc: 'lu_khach', req: ['p8-2'],
+      start: ['Lữ khách: Ngoài nhật ký của ta, Thư Viện còn nuốt cả nhật ký của những người chơi khác. Chúng rơi rải rác từ quái trong tháp.', 'Lữ khách: Gom giúp ta 8 trang. Ta muốn ghi tên họ vào chỗ nào đó trước khi chúng phai hết.'],
+      end: ['Lữ khách: Tám người, tám giọng văn... Không ai trong họ than thở. Cảm ơn cậu, ta sẽ giữ chúng thay cho Hệ thống.'],
+      obj: { collect: { nhat_ky_nguoi_choi: 8 } }, reward: { exp: sx(37, 'collect'), gold: G.questGold(37, 'collect'), items: [['sach_tiem_nang', 1], ['da_cuong_hoa_than_thoai', 2]] } },
 
     // ---- Lam Sương ở lại
     { id: 'p9-1', name: 'Lam Sương ở lại (1)', npc: 'lam_suong', req: ['c5q9'],
@@ -204,6 +214,9 @@
       end: ['Hội trưởng Khải: Cậu đủ tư cách. Hư Không Tuyệt Trảm là của cậu.'],
       obj: { kill: { ky_si_hu_khong: 10, ma_than_trang_tron: 3 } }, reward: { exp: sx(55, 'elite'), gold: G.questGold(55, 'elite'), items: [['sach_tk_ulChung3', 1]] } },
   );
+
+  // Thử thách học kỹ năng thường (id 'sk-<kỹ năng>', NPC su_pho) được sinh ở shared/logic/quests.js,
+  // vì cần hàm đường đi / cấp nhiệm vụ chỉ có sau khi nạp xong dữ liệu.
 
   Object.assign(G, { SIDE_QUESTS });
 })(typeof module === 'object' && module.exports ? require('../../core') : self.GameData);

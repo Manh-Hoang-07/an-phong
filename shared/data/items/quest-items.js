@@ -20,7 +20,7 @@
     // ===== Vật phẩm nhiệm vụ Chương 2–5
     manh_ao_tho_san: { name: 'Mảnh áo thợ săn', kind: 'quest', stack: true, desc: 'Mảnh vải áo của thợ săn mất tích, nhuốm mùi nước bẩn.' },
     chia_khoa_long_giam: { name: 'Chìa khóa lồng giam', kind: 'quest', stack: true, desc: 'Chìa khóa gỉ sét mở lồng giam trong cống ngầm Thành Phố Chìm.' },
-    thu_lam_suong: { name: 'Thư Lam Sương', kind: 'quest', stack: true, desc: 'Mảnh giấy Lam Sương để lại sau khi bỏ chạy, chữ run lẩy bẩy.' },
+    thu_lam_suong: { name: 'Thư Lam Sương', kind: 'quest', stack: true, desc: 'Lá thư Lam Sương làm rơi khi gục xuống lần hai, chữ run lẩy bẩy.' },
     valy_thuy_xa: { name: 'Vảy Thủy Xà Vương', kind: 'quest', stack: true, desc: 'Vảy rắn khổng lồ ánh xanh, vẫn rỉ độc.' },
     loi_cong_xanh: { name: 'Lõi Cổng Xanh', kind: 'quest', stack: true, desc: 'Lõi năng lượng của Cổng hạng C, phát sáng xanh dương.' },
     bang_tinh: { name: 'Băng tinh thượng thừa', kind: 'quest', stack: true, desc: 'Tinh thể băng trong vắt, lạnh buốt khi cầm.' },

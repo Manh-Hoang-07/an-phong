@@ -79,6 +79,8 @@
       if (e.roll == null) e.roll = 1;
       if (!Array.isArray(e.aff)) e.aff = [];
       if (e.plus == null) e.plus = 0;
+      // Món độc nhất mang sẵn một kỹ năng (grantsSkill): kỹ năng đó nằm ở ổ khảm của chính instance
+      if (!e.socketSkill && def.grantsSkill) e.socketSkill = def.grantsSkill;
     }
     return e;
   }
@@ -130,13 +132,13 @@
     if (!def.slot) return { id, qty: opts.qty || 1, plus: 0 };
     // Mua ở tiệm: luôn phẩm chất Thường, không dòng phụ (đồ Hiếm/Huyền thoại chỉ có từ quái, trùm).
     // Bán lại được 1/4 giá, nên không thể mua rồi bán lại để kiếm lời.
-    if (opts.shop) return { id, qty: 1, plus: 0, q: 1, roll: 1, aff: [] };
-    if (opts.plain) return { id, qty: 1, plus: 0, q: def.minQ || 1, roll: 1, aff: def.minQ ? rollAffixes(def, def.minQ) : [] };
+    if (opts.shop) return normalizeInst({ id, qty: 1, plus: 0, q: 1, roll: 1, aff: [] });
+    if (opts.plain) return normalizeInst({ id, qty: 1, plus: 0, q: def.minQ || 1, roll: 1, aff: def.minQ ? rollAffixes(def, def.minQ) : [] });
     const q = opts.q || rollQuality(opts.table || 'normal', def.minQ);
     const roll = Math.round((0.8 + Math.random() * 0.4) * 1000) / 1000;
     // opts.plus: cấp cường hóa tặng sẵn (trang admin); mọi chỗ khác không truyền thì vẫn +0
     const plus = Math.max(0, Math.min(G.UPGRADE_MAX || 12, Math.floor(opts.plus) || 0));
-    return { id, qty: 1, plus, q, roll, aff: rollAffixes(def, q) };
+    return normalizeInst({ id, qty: 1, plus, q, roll, aff: rollAffixes(def, q) });
   }
 
   // Độ hoàn hảo 0–100%: chỉ số chính và các dòng phụ ra cao hay thấp trong khoảng có thể
@@ -230,6 +232,34 @@
   function sealCost(inst) {
     const def = ITEMS[inst.id];
     return { gold: 120 * (inst.q || 1) * Math.max(2, def.level || 1), stones: (inst.q || 1) * 2 };
+  }
+
+  // ---------------------------------------------------------------- Khảm kỹ năng vào trang bị (Thợ rèn)
+  // inst.socketSkill = id kỹ năng thường đã khảm; món đang mặc cho dùng kỹ năng đó ở ô V (xem gearSkill, logic/skills.js).
+  // Khảm tốn 1 Sách Kỹ Năng đúng kỹ năng + phí như khắc ấn; tháo tốn phí như tẩy luyện, không hoàn sách.
+  const SOCKET_MIN_Q = 2;
+  function socketCost(inst) { return sealCost(inst); }
+  function unsocketCost(inst) {
+    const def = ITEMS[inst.id];
+    return { gold: 60 * (inst.q || 1) * Math.max(2, (def && def.level) || 1), stones: inst.q || 1 };
+  }
+  // Lý do không khảm / tháo được (chuỗi), hoặc null nếu được. Dùng chung cho server và giao diện.
+  function socketBlock(inst, skillId) {
+    const def = inst && ITEMS[inst.id];
+    if (!def || !def.slot) return 'Chỉ khảm được vào trang bị.';
+    if (def.special) return 'Món đặc biệt không khảm được.';
+    if (inst.socketSkill) return 'Món này đã khảm kỹ năng, hãy tháo trước.';
+    if ((inst.q || 1) < SOCKET_MIN_Q) return 'Cần trang bị phẩm chất Tốt trở lên.';
+    const sk = skillId && G.SKILLS[skillId];
+    if (!sk || sk.ult || sk.superUlt) return 'Chỉ khảm được kỹ năng thường.';
+    return null;
+  }
+  function unsocketBlock(inst) {
+    const def = inst && ITEMS[inst.id];
+    if (!def || !def.slot) return 'Chỉ tháo được từ trang bị.';
+    if (!inst.socketSkill) return 'Món này chưa khảm kỹ năng.';
+    if (def.grantsSkill) return 'Kỹ năng của món độc nhất này gắn liền với nó, không tháo được.';
+    return null;
   }
 
   // ---------------------------------------------------------------- Độ bền
@@ -338,6 +368,6 @@
   }
 
   Object.assign(G, { durInfinite, mobFactor, gradeWear, durMax, durCur, isBroken, durPct, weaponWearPts, armorWearPts, applyWear, applyDeathWear, repairCost, repairFull, setOfLevel, setOfItem, setCounts, setBonusOf, statLabel, statUnit, upgradeCost, stoneTotal, upgradeFailDrops, normalizeInst, instStats, rollQuality, rollAffixes, makeInst, perfection, sellPrice,
-    PERFECT_MIN, SEAL_AFFIX_COUNT, canSeal, sealCost,
+    PERFECT_MIN, SEAL_AFFIX_COUNT, canSeal, sealCost, SOCKET_MIN_Q, socketCost, unsocketCost, socketBlock, unsocketBlock,
     NHIEM_STAT_MUL, NHIEM_HP_PENALTY, NHIEM_MAX, NHIEM_CHANCE, isRedGate, rollNhiem, isNhiem, nhiemLoad, nhiemHpMul, cleanseNhiem, nhiemText });
 })(typeof module === 'object' && module.exports ? require('../core') : self.GameData);

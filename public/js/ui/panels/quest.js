@@ -51,6 +51,7 @@
       main += `<div class="q-reward"><b>Phần thưởng</b>
         <span>${fmt(r.exp)} kinh nghiệm</span><span class="gold">${fmt(r.gold)} xu</span>
         ${items ? `<span>${esc(items)}</span>` : ''}
+        ${r.linhNgoc ? `<span style="color:#b388ff">💎 ${r.linhNgoc} Linh Ngọc</span>` : ''}
         ${r.schoolWeapon ? '<span>vũ khí class</span>' : ''}
         ${r.perk && G.PERKS[r.perk] ? `<span>nội tại "${esc(G.PERKS[r.perk].name)}"</span>` : ''}</div>`;
     }

@@ -8,9 +8,9 @@
  */
 const G = require('../../shared');
 const { GameError, fail } = require('./core/util');
-const { pruneLoot, reforgeCost, salvageStones } = require('./core/inventory');
+const { pruneLoot, reforgeCost, salvageStones, addItem } = require('./core/inventory');
 const { questComplete, currentQuest } = require('./core/quests');
-const { resetCost, unequipWrongWeapon, storageFor } = require('./core/progress');
+const { resetCost, unequipWrongWeapon, storageFor, grantNgoc } = require('./core/progress');
 const { ensureBoards } = require('./core/periodic');
 
 // Mọi hành động: tên → hàm (p, a, ev, userId)
@@ -224,6 +224,18 @@ function migrate(p) {
     if (sq && !p.side.active[id].map) p.side.active[id].map = giverMap(sq.npc);
   }
   ensureBoards(p);
+  // Kỷ vật cốt truyện: c10q6 thu đủ tám món. Người chơi nào đã làm xong nhiệm vụ nguồn mà thiếu món (đồ cũ, túi đầy
+  // lúc nhận thưởng...) thì bù lại cho tới khi qua c10q6, để không bị kẹt chuỗi chương 10.
+  if (!G.questDone(p, 'c10q6')) {
+    for (const [qid, item] of G.KEEPSAKES) {
+      if (G.questDone(p, qid) && !p.bag.some(e => e.id === item)) addItem(p, item, 1);
+    }
+  }
+  // Linh Ngọc mốc cốt truyện: trả bù một lần cho nhiệm vụ đã xong từ trước khi có mốc (ghi p.ngocMilestones để không trả lại)
+  if (!Array.isArray(p.ngocMilestones)) p.ngocMilestones = [];
+  for (const [qid, n] of Object.entries(G.NGOC_MILESTONES)) {
+    if (G.questDone(p, qid) && !p.ngocMilestones.includes(qid)) { p.ngocMilestones.push(qid); grantNgoc(p, n, 'milestone:' + qid); }
+  }
   if (!Array.isArray(p.redeemed)) p.redeemed = [];
   // Hệ thống điểm kỹ năng: người chơi cũ được trả điểm theo cấp, kỹ năng đang dùng được học sẵn cấp 1
   if (legacySkills || !p.skills || typeof p.skills !== 'object' || Array.isArray(p.skills)) {

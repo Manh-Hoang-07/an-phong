@@ -82,7 +82,7 @@ const UI = (() => {
   const WEAPON_ICONS = Object.fromEntries(Object.entries(G.WEAPON_TYPES).map(([k, w]) => [k, w.icon]));
   const statText = (k, v) => `${G.statLabel(k)} +${v}${G.statUnit(k)}`;
   const qOf = (e) => (G.ITEMS[e.id] && G.ITEMS[e.id].slot ? (e.q || 1) : 1);
-  const NPC_ICONS = { lao_su: '🧑‍💼', tho_ren: '⚒️', ba_thuoc: '⚗️', tap_hoa: '🏪', tran_bao: '💎', thu_kho: '📦', lu_khach: '🧙', he_thong: '💠', vy: '🗡️', bang_nv: '📋', lam_suong: '🌙', tram: '🌀', cho: '🛒', khu_su: '🧭', truong_lang_5: '🧑‍💼', truong_lang_6: '🧑‍💼' };
+  const NPC_ICONS = { lao_su: '🧑‍💼', su_pho: '🥋', tho_ren: '⚒️', ba_thuoc: '⚗️', tap_hoa: '🏪', tran_bao: '💎', thu_kho: '📦', lu_khach: '🧙', he_thong: '💠', vy: '🗡️', bang_nv: '📋', lam_suong: '🌙', tram: '🌀', cho: '🛒', khu_su: '🧭', truong_lang_5: '🧑‍💼', truong_lang_6: '🧑‍💼' };
   // NPC dịch vụ của từng làng (tho_ren_3, bang_nv_5...) dùng biểu tượng của NPC gốc
   for (const id in G.NPCS) {
     if (NPC_ICONS[id]) continue;
@@ -531,7 +531,7 @@ const UI = (() => {
   // Mục phụ tuyến trong bảng Nhiệm vụ
   function sidePanelHtml(p) {
     const act = activeSides(p);
-    const avail = G.SIDE_QUESTS.filter(q => G.sideAvailable(p, q.id));
+    const avail = G.SIDE_QUESTS.filter(q => !q.skill && G.sideAvailable(p, q.id));   // thử thách học kỹ năng chỉ hiện ở Sư phụ kỹ năng
     if (!act.length && !avail.length) return '';
     let h = '<hr style="border-color:#333"><div class="muted" style="margin-bottom:4px">PHỤ TUYẾN</div>';
     for (const q of act) {
@@ -744,14 +744,15 @@ const UI = (() => {
           : '<div class="muted" style="font-size:11px">Mang đến Dược sư để gột bằng Thuốc chữa nhiễm đỏ.</div>'}</div>`;
     }
     // Trang bị cấp kỹ năng: nói rõ chiêu gì, cấp mấy, và cảnh báo mất khi tháo
-    if (d.grantsSkill && G.SKILLS[d.grantsSkill]) {
-      const gs = G.SKILLS[d.grantsSkill];
+    const socketId = entry.socketSkill || d.grantsSkill;
+    if (socketId && G.SKILLS[socketId]) {
+      const gs = G.SKILLS[socketId];
       const glv = G.gearSkillLevel(p);
       const equipped = p.equip[d.slot] && p.equip[d.slot].id === entry.id;
       h += `<div class="detail" style="border-color:rgba(179,136,255,.5)"><div><b class="q4">🔮 Cấp kỹ năng: ${esc(gs.name)}</b>
         <span class="muted">(cấp ${glv} theo cấp nhân vật)</span></div>
         <div class="muted">${esc(gs.desc)}</div>
-        <div class="muted" style="font-size:11px">${equipped ? `Đang bật ở ô <b>${G.GEAR_SKILL_KEY}</b>.` : `Mặc vào là dùng được ở ô <b>${G.GEAR_SKILL_KEY}</b>.`} Tháo ra là mất, không tốn điểm kỹ năng.</div></div>`;
+        <div class="muted" style="font-size:11px">${equipped ? `Đang bật ở ô <b>${G.GEAR_SKILL_KEY}</b>.` : `Mặc vào là dùng được ở ô <b>${G.GEAR_SKILL_KEY}</b>.`} Tháo ra là mất, không tốn điểm kỹ năng.${d.grantsSkill ? '' : ' Tháo kỹ năng khỏi món ở Thợ rèn (tab Khảm kỹ năng).'}</div></div>`;
     }
     // Kỳ Nguyên: chỉ số + hiệu ứng + nút bật/tắt (thay cho khối nâng bậc cũ)
     if (d.kyNguyen) h += kyNguyenBox(d);

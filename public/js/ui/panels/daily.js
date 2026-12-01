@@ -25,16 +25,16 @@
     const b = G.DAILY_BONUS;
     const bonusItems = b.items.map(([id, n]) => ', ' + G.ITEMS[id].name + (n > 1 ? ' ×' + n : '')).join('');
     html += `<div class="detail" style="margin-top:10px"><b>🎁 Thưởng hoàn thành cả 3:</b> ${b.stones} đá cường hóa${bonusItems}
-      <div class="muted" style="margin-top:4px">Sách kỹ năng không còn ở nhiệm vụ ngày — mỗi tuần nhận ${G.WEEKLY_BOOKS} cuốn ở mốc hạ trùm bên dưới.</div>
+      <div class="muted" style="margin-top:4px">Nhiệm vụ ngày và tuần không còn thưởng sách kỹ năng.</div>
       <div class="row" style="margin-top:8px">${(p.dailyByMap[here] || {}).bonus ? '<span class="okc">✓ Đã nhận hôm nay</span>'
         : `<button class="btn ${all ? 'primary' : ''}" data-act="daily_bonus" ${all ? '' : 'disabled'}>Nhận thưởng thêm</button>`}</div></div>`;
     if ((p.weeklyByMap || {})[here]) {
       const w = p.weeklyByMap[here], wr = G.weeklyReward(p.level, here);
       const rows = [
         { kind: 'kills', label: `Hạ ${G.WEEKLY_KILLS} quái`, have: w.kills, need: G.WEEKLY_KILLS, claimed: w.claimedKills,
-          reward: `${fmt(wr.kills.exp)} kinh nghiệm, ${fmt(wr.kills.gold)} xu, ${wr.kills.stones} đá cường hóa` },
+          reward: `${fmt(wr.kills.exp)} kinh nghiệm, ${fmt(wr.kills.gold)} xu, ${wr.kills.stones} đá cường hóa, 💎 ${wr.kills.ngoc} Linh Ngọc` },
         { kind: 'bosses', label: `Hạ ${G.WEEKLY_BOSSES} trùm`, have: w.bosses, need: G.WEEKLY_BOSSES, claimed: w.claimedBosses,
-          reward: `${fmt(wr.bosses.exp)} kinh nghiệm, ${fmt(wr.bosses.gold)} xu, ${wr.bosses.stones} đá cường hóa cao, ${G.WEEKLY_BOOKS} sách kỹ năng` },
+          reward: `${fmt(wr.bosses.exp)} kinh nghiệm, ${fmt(wr.bosses.gold)} xu, ${wr.bosses.stones} đá cường hóa cao, 💎 ${wr.bosses.ngoc} Linh Ngọc` },
       ];
       html += `<hr style="border-color:#333"><div class="muted">Nhiệm vụ tuần của làng · ${esc(w.week)} · làm mới vào thứ Hai · chỉ tính quái hạ ở vùng của làng này</div><div class="list">`;
       for (const l of rows) {

@@ -57,8 +57,7 @@
     if (n.shopKind === 'gear' && sideDone(player, 'p2-2')) add(['da_cuong_hoa_cao']);
     if (n.shopKind === 'gear') {
       add(Object.keys(ITEMS).filter(id => ITEMS[id].kind === 'pet_gear'));
-      // Chưa thức tỉnh class thì chưa bày sách (đọc cũng chưa được, xem action 'use')
-      if (player.school) add(skillBookIds(player));
+      // Sách kỹ năng thường KHÔNG còn bán ở tiệm: học qua nhiệm vụ của Sư phụ kỹ năng (side.js, id 'sk-<kỹ năng>')
     }
     // Món bán bằng Linh Ngọc không bao giờ lọt vào quầy xu
     return capByVillage(player, list).filter(id => !(ITEMS[id].priceNgoc > 0));

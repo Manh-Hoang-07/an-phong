@@ -201,7 +201,7 @@ const actions = {
     if (def.kind === 'slot_book') {
       const key = def.ult ? 'ult' : 'normal';
       p.skillExpand = p.skillExpand || { normal: 0, ult: 0 };
-      fail('Số kỹ năng học được không còn giới hạn nên không cần mở rộng ô học.');
+      if ((p.skillExpand[key] || 0) >= G.skillExpandMax(!!def.ult)) fail(`Đã mở rộng tối đa ${G.skillExpandMax(!!def.ult)} ô học ${def.ult ? 'tuyệt kỹ' : 'kỹ năng thường'}.`);
       e.qty--;
       if (e.qty <= 0) p.bag.splice(p.bag.indexOf(e), 1);
       p.skillExpand[key] = (p.skillExpand[key] || 0) + 1;

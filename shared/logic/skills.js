@@ -92,9 +92,12 @@
     return Object.keys(SKILLS).find(id => SKILLS[id].ult && !id.startsWith('ul') && (SKILLS[id].ultSchools || [SKILLS[id].school]).some(x => list.includes(x))) || null;
   }
 
-  // Giới hạn học: 5 ô gốc + số ô đã mở rộng (tối đa 2) cho mỗi loại; usedSkillSlots = số kỹ năng đã học của loại đó
-  // Không còn giới hạn số kỹ năng đã học (thường lẫn tuyệt kỹ). Giữ hàm để chỗ gọi cũ không vỡ.
-  const skillCap = () => Infinity;
+  // Giới hạn học: thường gốc 5 (+2 tối đa), tuyệt kỹ gốc 2 (+1 tối đa); usedSkillSlots = số kỹ năng đã học của loại đó
+  // Trần = số ô gốc của loại + số ô đã mở rộng bằng sách (kẹp theo trần mở rộng của loại đó).
+  // Người chơi cũ đang học quá trần được giữ nguyên, chỉ không học thêm được (chỗ kiểm dùng >=).
+  const skillExpandMax = (ult) => (ult ? G.SKILL_EXPAND_MAX_ULT : G.SKILL_EXPAND_MAX);
+  const skillCap = (player, ult) => (ult ? G.SKILL_BASE_CAP_ULT : G.SKILL_BASE_CAP)
+    + Math.min(skillExpandMax(ult), Math.max(0, Math.floor((player && player.skillExpand && player.skillExpand[ult ? 'ult' : 'normal']) || 0)));
   // Tuyệt Phẩm KHÔNG tính vào ô học: nó là trụ riêng (logic/super-ults.js), không có cấp,
   // không tiêu điểm. Đếm nó vào đây là bắt người chơi trả một ô tuyệt kỹ cho thứ không nâng cấp được.
   const learnedIds = (player, ult) => Object.keys(player.skills || {}).filter(id => player.skills[id] > 0 && G.SKILLS[id] && !G.SKILLS[id].superUlt && !!G.SKILLS[id].ult === !!ult);
@@ -143,10 +146,13 @@
       const it = player.equip[slot];
       if (!it || G.isBroken(it)) continue;
       const def = G.ITEMS[it.id];
-      if (!def || !def.grantsSkill) continue;
-      const sk = SKILLS[def.grantsSkill];
-      if (!sk || sk.ult) continue;      // chỉ mượn được kỹ năng thường, không mượn tuyệt kỹ
-      return { id: def.grantsSkill, from: it.id, level: gearSkillLevel(player) };
+      if (!def) continue;
+      // Kỹ năng khảm trên chính instance; món độc nhất cũ chưa chuẩn hóa vẫn đọc từ định nghĩa (grantsSkill)
+      const id = it.socketSkill || def.grantsSkill;
+      if (!id) continue;
+      const sk = SKILLS[id];
+      if (!sk || sk.ult || sk.superUlt) continue;      // chỉ mượn được kỹ năng thường, không mượn tuyệt kỹ
+      return { id, from: it.id, level: gearSkillLevel(player) };
     }
     return null;
   }
@@ -169,6 +175,6 @@
     return real !== base ? real + 's (goc ' + base + 's)' : base + 's';
   }
 
-  Object.assign(G, { skillAt, schoolsOf, ultFits, availableSkills, ultSlotsOf, normalSlotsOf, isUltSlot, ultKeyLabel, signatureUlt, skillCap, learnedIds, usedSkillSlots, skillLevel, slotsOf,
+  Object.assign(G, { skillAt, schoolsOf, ultFits, availableSkills, ultSlotsOf, normalSlotsOf, isUltSlot, ultKeyLabel, signatureUlt, skillCap, skillExpandMax, learnedIds, usedSkillSlots, skillLevel, slotsOf,
     GEAR_SKILL_SLOT, GEAR_SKILL_KEY, gearSkill, gearSkillLevel, skillLevelOf, cdText });
 })(typeof module === 'object' && module.exports ? require('../core') : self.GameData);

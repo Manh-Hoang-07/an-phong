@@ -9,6 +9,13 @@
   'use strict';
   const { questReward: rw } = G;
 
+  // Tám kỷ vật cốt truyện [nhiệm vụ cấp, vật phẩm]. Mỗi món nhận một lần ở chương trước; c10q6 thu lại cả tám
+  // để mở ổ khóa. Server dùng danh sách này để bù món còn thiếu cho người chơi cũ (xem server/game/index.js).
+  G.KEEPSAKES = [
+    ['q9', 'manh_an_1'], ['c2q11', 'valy_thuy_xa'], ['c2q11', 'loi_cong_xanh'], ['c3q5', 'trai_tim_bang_long'],
+    ['c3q7', 'manh_loi_do_co_dai'], ['c4q4', 'tri_thuc_co_dai'], ['c5q4', 'mat_na_trang_khuyet'], ['c5q5', 'manh_he_thong'],
+  ];
+
   const PART = [
     { id: 'c10q1', name: 'Biên giới khởi nguyên', npc: 'minh_triet',
       start: [
@@ -55,10 +62,11 @@
         'Lăng: Ngươi tới rồi. Ta đã đợi ba trăm năm.',
         'Lăng: Ba trăm năm trước, Thực Thể tìm tới thế giới này. Ta là người thức tỉnh đầu tiên. Ta biến ý thức của mình thành một ổ khóa để giam nó lại. Các ngươi gọi ổ khóa đó là Hệ thống.',
         'Lăng: Hệ thống tuyển thợ săn mạnh làm chìa để gia cố ổ khóa, không phải để mở nó. Nhưng ba trăm năm qua, ổ khóa tự ăn mòn thành cơn đói. Mỗi chìa đều bị nuốt. Ta xin lỗi.',
-        'Lăng: Hãy giải thoát ta. Hoặc quyết định thay ta. Trước đó, hãy thử sức mình với phần cuối của ổ khóa này.',
+        'Lăng: Hãy giải thoát ta. Hoặc quyết định thay ta. Nhưng ổ khóa chỉ mở cho người mang đủ dấu ấn của cả hành trình.',
+        'Lăng: Tám kỷ vật ngươi giữ trong túi, mỗi món là một lần ngươi sống sót trước Hệ thống: lõi cổng, vảy rắn, trái tim băng, lõi đỏ cổ đại, tri thức, mặt nạ, mảnh hệ thống. Đặt chúng lên bệ cho ta.',
       ],
-      end: ['Lăng: Ngươi không giống sáu người trước. Họ tin ta. Ngươi thì hỏi ta.', 'Lăng: Ta sẽ không cản ngươi. Nhưng phần còn lại của ổ khóa sẽ cản, vì nó chỉ biết tự vệ.'],
-      obj: {},
+      end: ['Tám kỷ vật tan vào bệ đá thành tám vệt sáng, nối thẳng vào ổ khóa.', 'Lăng: Ngươi không giống sáu người trước. Họ tin ta. Ngươi thì hỏi ta.', 'Lăng: Ta sẽ không cản ngươi. Nhưng phần còn lại của ổ khóa sẽ cản, vì nó chỉ biết tự vệ.'],
+      obj: { collect: Object.fromEntries(G.KEEPSAKES.map(([, item]) => [item, 1])) },
       reward: rw(98, 'story', [['binh_mau_than_thoai', 5]]) },
     { id: 'c10q7', name: 'Trụ Mộng Sáng Thế', npc: 'lang_hinh',
       start: [

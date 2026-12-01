@@ -54,11 +54,11 @@
   function weeklyReward(level, mapId) {
     const k = mapId ? villageRewardMult(mapId) : 1;
     const st = (n) => Math.max(1, Math.round(n * k));
-    // Sách kỹ năng: mỗi tuần đúng WEEKLY_BOOKS cuốn, chỉ ở mốc hạ trùm (mốc diệt quái không có sách).
+    const ng = (n) => Math.max(1, Math.round(n * k * k));   // Linh Ngọc: làng khó hơn nhận nhiều hơn, làng thấp giảm mạnh
+    // Nhiệm vụ tuần KHÔNG thưởng sách kỹ năng (sách điểm kỹ năng chỉ còn ở Lầu Trân Bảo và thưởng cốt truyện).
     return {
-      kills: { exp: Math.round(expToNext(level) * 0.5 * k), gold: Math.round(G.goldPerKill(level) * G.WEEKLY_GOLD_KILLS.kills * k), stones: st(8) },
-      bosses: { exp: Math.round(expToNext(level) * 0.6 * k), gold: Math.round(G.goldPerKill(level) * G.WEEKLY_GOLD_KILLS.bosses * k), stones: st(3),
-        items: [['sach_ky_nang', G.WEEKLY_BOOKS]] },
+      kills: { exp: Math.round(expToNext(level) * 0.5 * k), gold: Math.round(G.goldPerKill(level) * G.WEEKLY_GOLD_KILLS.kills * k), stones: st(8), ngoc: ng(G.WEEKLY_NGOC.kills) },
+      bosses: { exp: Math.round(expToNext(level) * 0.6 * k), gold: Math.round(G.goldPerKill(level) * G.WEEKLY_GOLD_KILLS.bosses * k), stones: st(3), ngoc: ng(G.WEEKLY_NGOC.bosses) },
     };
   }
 
@@ -100,6 +100,7 @@
       let mons = src(tagOk);
       if (!mons.length) mons = src(d => !d[2] && !d[3]);
       const maps = [...new Set(mons.flatMap(mobMaps))];
+      if (!mons.length && (G.KEEPSAKES || []).some(k => k[1] === it)) { where.push(`${ITEMS[it].name} (kỷ vật đã nhận từ nhiệm vụ trước, kiểm tra trong túi)`); continue; }
       where.push(`${ITEMS[it].name} rơi từ ${mons.map(id => MONSTERS[id].name).join(', ') || 'quái'}${maps.length ? ' ở ' + maps.map(mapName).join(', ') : ''}`);
     }
     for (const n of o.visit || []) where.push(`Gặp ${npcAt(player, n)}`);
@@ -180,6 +181,13 @@
   function sideAvailable(player, id) {
     const q = sideById(id);
     if (!q || sideDone(player, id) || sideActive(player, id)) return false;
+    // Nhiệm vụ học kỹ năng: kỹ năng thuộc class hiện tại, chưa học, đã đủ cấp kỹ năng
+    // (đầy ô học vẫn nhận được: sách có thể bán / đổi, chỉ lúc đọc sách mới kiểm trần)
+    if (q.skill) {
+      const sk = G.SKILLS[q.skill];
+      if (!sk || !player.school || !G.availableSkills(player).includes(q.skill)) return false;
+      if (G.skillLevel(player, q.skill) || player.level < sk.level) return false;
+    }
     return (q.req || []).every(r => sideReqDone(player, r));
   }
   // Danh sách mục tiêu của phụ tuyến: [mô tả, đã xong]
@@ -230,6 +238,61 @@
     }
   }
   const questMinLevel = (q) => { ensureMinLevels(); return (q && q.minLevel) || 1; };
+
+  // ---------------------------------------------------------------- Thử thách học kỹ năng thường (Sư phụ kỹ năng, mọi Tân Đô)
+  // Sách kỹ năng thường không còn bán ở tiệm. Mỗi kỹ năng thường có một thử thách 'sk-<id>' do NPC su_pho giao:
+  // kỹ năng thuộc class mình, chưa học, đã đủ cấp (xem sideAvailable), trả học phí lúc nhận (fee = giá sách cũ),
+  // hạ quái hợp cấp, trả thì nhận SÁCH kỹ năng. Sách giao dịch được: ai không muốn học có thể bán / đổi.
+  // Mỗi thử thách chỉ làm một lần (side.done) nên không lặp lại để lấy thêm sách.
+  // Sinh ở đây (không phải data/quests/side.js) vì cần questMinLevel / portalStatus: quái được chọn ở những bản đồ
+  // người chơi ĐÃ mở khi tới cấp của kỹ năng đó.
+  (function genSkillTrials() {
+    const mapsAt = {};
+    const reachAt = (step) => {
+      if (mapsAt[step]) return mapsAt[step];
+      const player = { quest: { step } }, seen = new Set([G.START_MAP]), q = [G.START_MAP];
+      while (q.length) {
+        const a = q.shift();
+        for (const ch of Object.keys((MAPS[a] || {}).portals || {})) {
+          const to = MAPS[a].portals[ch].to;
+          if (seen.has(to) || !MAPS[to] || !portalStatus(player, a, ch).ok) continue;
+          seen.add(to); q.push(to);
+        }
+      }
+      return (mapsAt[step] = seen);
+    };
+    const ids = Object.keys(G.SKILLS || {}).filter(id => { const s = G.SKILLS[id]; return s && !s.ult && !s.superUlt && ITEMS[G.skillBookId(id)]; })
+      .sort((a, b) => G.SKILLS[a].level - G.SKILLS[b].level || a.localeCompare(b));
+    for (const id of ids) {
+      const sk = G.SKILLS[id], book = G.skillBookId(id);
+      const step = QUESTS.filter(x => questMinLevel(x) <= sk.level).length;
+      const pool = [];
+      for (const mid of reachAt(Math.min(step, QUESTS.length))) {
+        for (const v of Object.values(MAPS[mid].spawns || {})) {
+          const mid2 = typeof v === 'string' ? v : v && v.id, m = MONSTERS[mid2];
+          if (m && !m.boss && !m.leader && !m.finalBoss && !m.passive && !pool.some(x => x.id === mid2)) pool.push({ id: mid2, name: m.name, level: m.level || 1 });
+        }
+      }
+      if (!pool.length) continue;
+      // Quái có cấp sát cấp kỹ năng nhất (hòa thì lấy cấp thấp hơn)
+      let best = pool[0];
+      for (const m of pool) { const dm = Math.abs(m.level - sk.level), db = Math.abs(best.level - sk.level); if (dm < db || (dm === db && m.level < best.level)) best = m; }
+      const need = 5 * Math.round((10 + sk.level / 2) / 5);
+      SIDE_QUESTS.push({
+        id: 'sk-' + id, name: 'Học ' + sk.name, npc: 'su_pho', req: ['q6'], skill: id, fee: ITEMS[book].price || 0,
+        start: [
+          `Sư phụ kỹ năng: ${sk.name} đòi hỏi cấp ${sk.level} trở lên. Ta không dạy suông.`,
+          `Sư phụ kỹ năng: Trả học phí, hạ ${need} ${best.name}, rồi mang về đây. Ta trao sách chiêu này cho cậu.`,
+        ],
+        end: [`Sư phụ kỹ năng: Đạt. Sách ${sk.name} là của cậu. Đọc trong Túi đồ để học, hoặc giữ lại cho người cần.`],
+        obj: { kill: { [best.id]: need }, level: sk.level },
+        reward: { exp: Math.round(expToNext(sk.level) * 0.1), items: [[book, 1]] },
+      });
+    }
+  })();
+
+  // Gắn Linh Ngọc mốc cốt truyện vào phần thưởng nhiệm vụ để giao diện hiện ra (xem NGOC_MILESTONES)
+  for (const q of QUESTS) if (G.NGOC_MILESTONES[q.id] && q.reward) q.reward.linhNgoc = G.NGOC_MILESTONES[q.id];
 
   Object.assign(G, { questMinLevel, questGuide,npcAt, gateOf, portalStatus, gateDestinations, mapList, npcHere, npcMaps, npcByRole, villageOf, villageRewardMult, dailyDate, dailyReward, weekKey, weeklyReward, questDone, sideById, sideDone, sideActive, sideReqDone, sideAvailable, sideLines, sideReady });
 })(typeof module === 'object' && module.exports ? require('../core') : self.GameData);

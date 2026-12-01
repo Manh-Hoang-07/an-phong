@@ -86,6 +86,13 @@ data.BALANCE = {
 data.CONSTANTS.CRIT_BASE = { normal: 1.6, cung_thu: 1.8, sat_thu_first_after_dash: 2.5 };   // hệ số chí mạng cơ bản; cộng thêm critDmg/100
 data.CONSTANTS.CRIT_CAP = 60;
 data.CONSTANTS.CRIT_DMG_CAP = 120;
+// Giới hạn học kỹ năng, thứ tự ô trang bị (quyết định món nào cho kỹ năng khảm), khảm kỹ năng, Linh Ngọc kiếm được
+Object.assign(data.CONSTANTS, {
+  SKILL_BASE_CAP: G.SKILL_BASE_CAP, SKILL_EXPAND_MAX: G.SKILL_EXPAND_MAX, SKILL_BASE_CAP_ULT: G.SKILL_BASE_CAP_ULT, SKILL_EXPAND_MAX_ULT: G.SKILL_EXPAND_MAX_ULT,
+  SLOTS: G.SLOTS, GEAR_SKILL_KEY: G.GEAR_SKILL_KEY, SOCKET_MIN_Q: G.SOCKET_MIN_Q,
+  WEEKLY_KILLS: G.WEEKLY_KILLS, WEEKLY_BOSSES: G.WEEKLY_BOSSES, WEEKLY_NGOC: G.WEEKLY_NGOC, NGOC_MILESTONES: G.NGOC_MILESTONES,
+  DAILY_GOLD_KILLS: G.DAILY_GOLD_KILLS, WEEKLY_GOLD_KILLS: G.WEEKLY_GOLD_KILLS,
+});
 
 // Bộ kiểm thử vàng: đầu vào (nhân vật + đồ) và chỉ số server tính. App dựng lại calcStats bằng GDScript rồi so khớp các giá trị này.
 const SAMPLE_CLASSES = ['kiem_si', 'cung_thu', 'phap_su', 'sat_thu', 'tanker', 'tri_lieu_su', 'trieu_hoi_su', 'kiem_thanh'];

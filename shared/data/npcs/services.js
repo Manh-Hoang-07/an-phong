@@ -24,6 +24,10 @@
     tran_bao: { name: 'Lầu Trân Bảo', role: 'shop', color: 0x8a6a2f, ngocShop: true,
       greet: 'Xu mua được đồ thường. Ngọc thì mua được thứ người ta không bán cho ai.',
       shop: ['bua_x2_kinh_nghiem', 'sach_ky_nang', 'sach_tay_ky_nang', 'sach_mo_rong_thuong', 'sach_mo_rong_tuyet_ky'] },
+    // Sư phụ kỹ năng: đứng ở cả 7 Tân Đô (cùng một id), giao nhiệm vụ học kỹ năng thường cho class của người chơi.
+    // Nhiệm vụ sinh tự động ở shared/data/quests/side.js (id 'sk-<kỹ năng>'), thưởng là sách kỹ năng.
+    su_pho: { name: 'Sư phụ kỹ năng', role: 'quest', color: 0x2f7a5a, look: 'lao_su',
+      greet: 'Muốn học một chiêu thì phải chứng minh mình đủ sức. Chọn chiêu cậu cần, trả học phí, rồi ra trận.' },
     tap_hoa: { name: 'Chủ tiệm Tư', role: 'shop', color: 0x6b4fa0,
       greet: 'Trang bị cho thợ săn mới vào nghề đây! Bán gì cũng mua, giá hữu nghị.',
       // gearShop: tự bày đủ mọi bộ trang bị thường (xem shopItems trong shared/logic/shop.js)

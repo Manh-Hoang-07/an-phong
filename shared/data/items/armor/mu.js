@@ -18,7 +18,7 @@
     mu_sang_the: { name: 'Mũ Sáng Thế', kind: 'armor', slot: 'mu', level: 95, minQ: 3, stats: { def: 64, hp: 833, mp: 244 }, price: 62900 },
     vuong_mien_tri_thuc: { name: 'Vương Miện Tri Thức', kind: 'armor', slot: 'mu', level: 36, minQ: 4, stats: { def: 25, hp: 300, mp: 150, cdr: 15 }, price: 80000,
       grantsSkill: 'tk4',
-      desc: 'Giảm 15% hồi chiêu toàn bộ kỹ năng. Đội mũ là dùng được Giáp Sắt của Tanker (ô kỹ năng F).' },
+      desc: 'Giảm 15% hồi chiêu toàn bộ kỹ năng. Đội mũ là dùng được Giáp Sắt của Tanker (ô kỹ năng V).' },
   };
 
   (G.ITEM_PARTS = G.ITEM_PARTS || {})['mu'] = PART;

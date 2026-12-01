@@ -64,8 +64,16 @@
         if (G.sideReady(p, sq.id)) opts.push(`<button class="btn primary" data-act="side_complete" data-id="${sq.id}">✔ Trả phụ tuyến: ${esc(sq.name)}</button>`);
         else opts.push(`<button class="btn" data-act="open" data-panel="quest">… Phụ tuyến: ${esc(sq.name)}</button>`);
       } else if (G.sideAvailable(p, sq.id)) {
-        opts.push(`<button class="btn" data-act="side_view" data-id="${sq.id}">❗ Phụ tuyến: ${esc(sq.name)}</button>`);
+        opts.push(sq.skill
+          ? `<button class="btn" data-act="side_view" data-id="${sq.id}">📘 ${esc(sq.name)} (cấp ${G.SKILLS[sq.skill].level}) · ${fmt(sq.fee || 0)} xu</button>`
+          : `<button class="btn" data-act="side_view" data-id="${sq.id}">❗ Phụ tuyến: ${esc(sq.name)}</button>`);
       }
+    }
+    if (id === 'su_pho') {
+      const usedN = G.usedSkillSlots(p, false), capN = G.skillCap(p, false);
+      if (!p.school) opts.unshift('<button class="btn" disabled>Hãy thức tỉnh class trước khi học kỹ năng.</button>');
+      else if (!opts.some(o => o.includes('📘'))) opts.unshift('<button class="btn" disabled>Chưa có chiêu nào hợp class và cấp của cậu để học.</button>');
+      opts.push(`<div class="muted" style="font-size:12px;margin-top:4px">Đã học ${usedN}/${capN} kỹ năng thường. Làm nhiệm vụ nhận sách rồi đọc trong Túi đồ; đầy ô thì dùng Sách Mở Rộng Ô Kỹ Năng hoặc giữ sách để đổi.</div>`);
     }
     if (n.role === 'daily') opts.push('<button class="btn primary" data-act="open" data-panel="daily">📋 Xem nhiệm vụ hằng ngày</button>');
     if (n.role === 'mystic') {

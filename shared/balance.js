@@ -163,8 +163,8 @@
     const L = clampL(itemLevel), n = (plus || 0) + 1;
     return Math.max(1, Math.round(goldPerKill(L) * I(UPGRADE_KILLS, L) / (UPGRADE_FAIL_FACTOR * 650) * n * n));
   }
-  // Đá: một loại để nâng cấp / sửa / tẩy luyện; đá bậc cao quy ra giá trị (bán 1 đá thần thoại = 27 đá thường)
-  const STONE_VALUE = { da_cuong_hoa: 1, da_cuong_hoa_trung: 3, da_cuong_hoa_cao: 9, da_cuong_hoa_than_thoai: 27 };
+  // Đá: một loại để nâng cấp / sửa / tẩy luyện; đá bậc cao quy ra giá trị (bán 1 đá thần thoại = 27 đá thường, Lõi Tinh Vân = 54)
+  const STONE_VALUE = { da_cuong_hoa: 1, da_cuong_hoa_trung: 3, da_cuong_hoa_cao: 9, da_cuong_hoa_than_thoai: 27, loi_tinh_van: 54 };
   const stoneMul = (itemLevel) => 1 + 0.15 * (setIndexOf(itemLevel) - 1);   // món cấp cao tốn nhiều đá hơn
   // Giá trị đá rơi trung bình mỗi quái thường theo cấp (quy ra đá thường), và bậc đá rơi theo cấp quái
   const STONE_DROP = [[1, 0.15], [10, 0.2], [30, 0.4], [50, 0.5], [100, 0.8]];

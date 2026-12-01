@@ -52,8 +52,10 @@ G.QUESTS.forEach((qst, i) => {
   }
   for (const it in o.collect || {}) {
     const src = Object.keys(G.MONSTERS).filter(id => (G.MONSTERS[id].drops || []).some(d => d[0] === it && d[2] === qst.id));
-    if (!src.length) issues.push('vật phẩm ' + it + ' không có quái nào rơi riêng cho nhiệm vụ này');
-    else if (!src.some(id => Object.keys(G.MAPS).some(map => seen.has(map) && Object.values(G.MAPS[map].spawns || {}).includes(id)))) issues.push('nguồn rơi ' + it + ' không ở bản đồ đi tới được');
+    // Kỷ vật (G.KEEPSAKES) đã nhận từ nhiệm vụ trước, c10q6 chỉ thu lại: không cần quái rơi
+    const keepsake = (G.KEEPSAKES || []).some(k => k[1] === it && G.QUESTS.findIndex(x => x.id === k[0]) < G.QUESTS.findIndex(x => x.id === qst.id));
+    if (!src.length && !keepsake) issues.push('vật phẩm ' + it + ' không có quái nào rơi riêng cho nhiệm vụ này');
+    else if (!keepsake && !src.some(id => Object.keys(G.MAPS).some(map => seen.has(map) && Object.values(G.MAPS[map].spawns || {}).includes(id)))) issues.push('nguồn rơi ' + it + ' không ở bản đồ đi tới được');
   }
   for (const n of o.visit || []) if (!where(n).length) issues.push('NPC cần gặp ' + n + ' không ở bản đồ đi tới được');
   for (const [id] of (qst.reward && qst.reward.items) || []) if (!G.ITEMS[id]) issues.push('thưởng sai ' + id);
@@ -78,7 +80,9 @@ for (const sq of G.SIDE_QUESTS) {
     if (!side) { issues.push('yêu cầu không tồn tại: ' + id); return 0; }
     return d > 10 ? 0 : Math.max(0, ...(side.req || []).map(r => reqStep(r, d + 1)));
   };
-  const step = Math.max(0, ...(sq.req || []).map(r => reqStep(r)));
+  let step = Math.max(0, ...(sq.req || []).map(r => reqStep(r)));
+  // Học kỹ năng: người chơi làm khi đã đủ cấp kỹ năng, tức đã qua mọi nhiệm vụ chính có cấp tối thiểu <= cấp đó
+  if (sq.skill && G.SKILLS[sq.skill]) step = Math.max(step, G.QUESTS.filter(x => G.questMinLevel(x) <= G.SKILLS[sq.skill].level).length);
   const { seen } = reachable(Math.min(step, G.QUESTS.length));
   const player = { quest: { step: Math.min(step, G.QUESTS.length) } };
   if (!G.NPCS[sq.npc]) issues.push('người giao không tồn tại ' + sq.npc);

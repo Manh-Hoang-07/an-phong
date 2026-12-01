@@ -34,7 +34,7 @@
       gear: [0.07, ['kiem_bang_long', 'cung_bang_long', 'truong_bang_long', 'ao_bang_long', 'mu_bang_long', 'gang_bang_long', 'dai_bang_long', 'quan_bang_long', 'giay_bang_long', 'nhan_bang_long', 'day_chuyen_bang_long', 'ngoc_boi_bang_long']] },
     lam_suong_2: { name: 'Lam Sương (Lần 2)', level: 25, hp: 1550, atk: 645, def: 63, exp: 635, gold: [400, 700],
       speed: 105, respawn: 300, look: 'shade', sprite: 'samurai', boss: true, style: 'shadow', minion: 'sat_thu_bong_toi',
-      drops: [['da_cuong_hoa_cao', 1], ['da_cuong_hoa_trung', 0.5], ['manh_loi_do_co_dai', 1, 'c3q7']],
+      drops: [['da_cuong_hoa_cao', 1], ['da_cuong_hoa_trung', 0.5], ['manh_loi_do_co_dai', 1, 'c3q7'], ['thu_lam_suong', 1, null, 'p7-3']],
       gear: [1, ['thuong_bang_suong', 'ao_bang_long', 'mu_bang_long', 'gang_bang_long', 'dai_bang_long', 'quan_bang_long', 'giay_bang_long', 'nhan_bang_long', 'day_chuyen_bang_long', 'ngoc_boi_bang_long'], 0.35] },
     bang_long: { name: 'Băng Long', level: 28, hp: 1760, atk: 750, def: 70, exp: 740, gold: [1000, 1500],
       speed: 50, respawn: 300, look: 'dragon', tint: 0xb8e4ff, boss: true, style: 'ice', minion: 'yeu_tinh_bang',

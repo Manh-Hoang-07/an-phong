@@ -356,7 +356,7 @@
     cua_sang_1: 'cua_sang', cua_sang_2: 'cua_sang', cua_sang_3: 'cua_sang',
     lang_hinh: 'lang_hinh',
     // trưởng làng thay Hội trưởng Khải giao nhiệm vụ
-    truong_lang_5: 'lao_su', truong_lang_6: 'lao_su',
+    truong_lang_5: 'lao_su', truong_lang_6: 'lao_su', su_pho: 'lao_su',
     // dịch vụ ở Hiệp Hội và các làng (bảng nhiệm vụ / trạm / chợ dùng chung hình gốc)
     bang_nv: 'bang_nv', tram: 'tram', cho: 'cho', khu_su: 'tram',
     ha_phong: 'ha_phong', minh_triet: 'minh_triet', lu_khach: 'lu_khach',

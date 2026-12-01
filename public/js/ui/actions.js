@@ -200,6 +200,13 @@
         break;
       }
       case 'repair_all': await act('repair_all', {}); renderPanel(); break;
+      case 'socket': case 'unsocket': {
+        const s = S.selected;
+        if (!s) break;
+        await act(ds.act, Object.assign(s.where === 'equip' ? { slot: s.key } : { uid: Number(s.key) }, ds.skill ? { skill: ds.skill } : {}));
+        renderPanel();
+        break;
+      }
       case 'seal': {
         const s = S.selected;
         await act('seal', s.where === 'equip' ? { slot: s.key } : { uid: Number(s.key) });
@@ -234,7 +241,8 @@
       case 'side_view': {
         const sq = G.sideById(ds.id);
         if (!sq) break;
-        openPanel('story', { id: sq.npc, lines: sq.start, button: `<button class="btn primary" data-act="side_accept" data-id="${sq.id}">Nhận phụ tuyến</button>`, force: true });
+        const fee = sq.fee > 0 ? sq.fee.toLocaleString('vi-VN') : '';
+        openPanel('story', { id: sq.npc, lines: fee ? sq.start.concat('[Hệ thống] Học phí: ' + fee + ' xu, trừ khi nhận.') : sq.start, button: `<button class="btn primary" data-act="side_accept" data-id="${sq.id}">${fee ? 'Trả ' + fee + ' xu và nhận' : 'Nhận phụ tuyến'}</button>`, force: true });
         break;
       }
       case 'side_accept': {

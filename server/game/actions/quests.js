@@ -3,7 +3,7 @@
 const G = require('../../../shared');
 const { fail } = require('../core/util');
 const { bagFree, slotsNeeded, removeItem, giveItem } = require('../core/inventory');
-const { gainExp, gainGold } = require('../core/progress');
+const { gainExp, gainGold, grantNgoc } = require('../core/progress');
 const { currentQuest, questComplete, onCurrentMapNpc, roleHere, giverMap, mustReturnTo } = require('../core/quests');
 const { ensureWeekly, ensureDaily, dailyDone } = require('../core/periodic');
 
@@ -98,6 +98,10 @@ const actions = {
       ev.push({ t: 'perk', perk: r.perk });
       ev.push({ t: 'msg', text: `[Hệ thống] Nhận nội tại cốt truyện: ${G.PERKS[r.perk].name}.`, color: '#ffc94a' });
     }
+    if (r.linhNgoc && G.NGOC_MILESTONES[q.id]) {
+      p.ngocMilestones = Array.isArray(p.ngocMilestones) ? p.ngocMilestones : [];
+      if (!p.ngocMilestones.includes(q.id)) { p.ngocMilestones.push(q.id); grantNgoc(p, r.linhNgoc, 'quest:' + q.id, ev); }
+    }
     for (const [id, n] of items) giveItem(p, id, n, ev);
   },
 
@@ -106,6 +110,12 @@ const actions = {
     if (!q) fail('Phụ tuyến không hợp lệ.');
     if (!G.sideAvailable(p, q.id)) fail('Chưa thể nhận phụ tuyến này.');
     if (!onCurrentMapNpc(p, q.npc)) fail('Hãy đến gặp người giao phụ tuyến.');
+    // Học phí (nhiệm vụ học kỹ năng): kiểm trước khi trừ, trừ rồi mới ghi nhận nhiệm vụ
+    if (q.fee > 0) {
+      if (p.gold < q.fee) fail(`Học phí ${q.fee.toLocaleString('vi-VN')} xu, bạn chưa đủ.`);
+      p.gold -= q.fee;
+      ev.push({ t: 'msg', text: `[Hệ thống] Đã trả học phí ${q.fee.toLocaleString('vi-VN')} xu.`, color: '#ffd54f' });
+    }
     p.side.active[q.id] = { progress: {}, map: giverMap(p, q.npc) };   // nhận ở đâu trả ở đó
     ev.push({ t: 'msg', text: `Nhận phụ tuyến: ${q.name}`, color: '#ffd54f' });
   },
@@ -163,18 +173,19 @@ const actions = {
       gainExp(p, r.kills.exp, ev);
       gainGold(p, r.kills.gold, ev);
       giveItem(p, 'da_cuong_hoa', r.kills.stones, ev);
+      grantNgoc(p, r.kills.ngoc, 'weekly:kills:' + p.map, ev);
       ev.push({ t: 'msg', text: '[Hệ thống] Hoàn thành nhiệm vụ tuần: diệt quái.', color: '#ffd54f' });
     } else if (kind === 'bosses') {
       if (w.claimedBosses) fail('Tuần này bạn đã nhận thưởng trùm rồi.');
       if (w.bosses < G.WEEKLY_BOSSES) fail(`Cần hạ ${G.WEEKLY_BOSSES} trùm (${w.bosses}/${G.WEEKLY_BOSSES}).`);
-      const need = slotsNeeded(p, 'da_cuong_hoa_cao', r.bosses.stones) + slotsNeeded(p, 'sach_ky_nang', G.WEEKLY_BOOKS);
+      const need = slotsNeeded(p, 'da_cuong_hoa_cao', r.bosses.stones);
       if (bagFree(p) < need) fail('Túi đã đầy.');
       w.claimedBosses = true;
       gainExp(p, r.bosses.exp, ev);
       gainGold(p, r.bosses.gold, ev);
       giveItem(p, 'da_cuong_hoa_cao', r.bosses.stones, ev);
-      giveItem(p, 'sach_ky_nang', G.WEEKLY_BOOKS, ev);
-      ev.push({ t: 'msg', text: `[Hệ thống] Hoàn thành nhiệm vụ tuần: hạ trùm. Nhận ${G.WEEKLY_BOOKS} sách kỹ năng (tuần này).`, color: '#ffd54f' });
+      grantNgoc(p, r.bosses.ngoc, 'weekly:bosses:' + p.map, ev);
+      ev.push({ t: 'msg', text: `[Hệ thống] Hoàn thành nhiệm vụ tuần: hạ trùm.`, color: '#ffd54f' });
     } else fail('Loại nhiệm vụ tuần không hợp lệ.');
   },
 

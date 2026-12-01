@@ -14,7 +14,7 @@
     da_cuong_hoa_trung: { name: 'Đá cường hóa trung', kind: 'material', price: 300, stack: true, desc: 'Đá cường hóa chất lượng cao, dùng cho trang bị cấp 11 trở lên.' },
     da_cuong_hoa_cao: { name: 'Đá cường hóa cao', kind: 'material', price: 1000, stack: true, desc: 'Đá cường hóa tinh khiết, dùng cho trang bị cấp 21 trở lên.' },
     da_cuong_hoa_than_thoai: { name: 'Đá cường hóa thần thoại', kind: 'material', price: 5000, stack: true, desc: 'Đá cường hóa tối thượng, dùng cho trang bị cấp 31 trở lên.' },
-    loi_tinh_van: { name: 'Lõi Tinh Vân', kind: 'material', price: 12000, stack: true, desc: 'Nguyên liệu cường hóa và chế tạo trang bị cấp 51 trở lên.' },
+    loi_tinh_van: { name: 'Lõi Tinh Vân', kind: 'material', price: 12000, stack: true, desc: 'Đá cường hóa tối thượng, quy ra 54 đá thường khi nâng cấp, tẩy luyện hay khắc ấn ở Thợ rèn.' },
   };
 
   (G.ITEM_PARTS = G.ITEM_PARTS || {})['materials'] = PART;

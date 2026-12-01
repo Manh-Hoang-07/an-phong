@@ -74,12 +74,17 @@ function learnNewSkill(p, id) {
   if (free !== undefined) p.skillSlots[free] = id;
 }
 
-// Quà khởi đầu mỗi lần đặt class: 2 Sách Kỹ Năng cấp thấp nhất của class (để không phải tay trắng khi chưa mua được sách)
+// Quà khởi đầu mỗi lần đặt class: 1 Sách Kỹ Năng yếu nhất (cấp thấp nhất) của class. Chuyển class là một chiều
+// (choose_school một lần, Sách Tiến Hóa, class đặc biệt) nên không kiếm được sách bằng cách đổi class qua lại.
 function giveStarterBooks(p, ev) {
   const mine = G.availableSkills(p)
     .filter(id => !G.SKILLS[id].ult && !G.skillLevel(p, id) && G.SKILLS[id].level <= p.level && (G.SKILLS[id].evolutionKey || G.SKILLS[id].school === p.school))
-    .sort((a, b) => G.SKILLS[a].level - G.SKILLS[b].level).slice(0, 2);
-  for (const id of mine) giveItem(p, G.skillBookId(id), 1, ev);
+    .sort((a, b) => G.SKILLS[a].level - G.SKILLS[b].level).slice(0, 1);
+  for (const id of mine) {
+    giveItem(p, G.skillBookId(id), 1, ev);
+    // Đã nhận sách này làm quà thì không làm lại nhiệm vụ học kỹ năng đó để lấy cuốn thứ hai
+    if (p.side && Array.isArray(p.side.done) && !p.side.done.includes('sk-' + id)) p.side.done.push('sk-' + id);
+  }
 }
 
 // Đặt class (chọn class nền ở cấp 5, mật mã mở class đặc biệt, Sách Tiến Hóa Chức Nghiệp).

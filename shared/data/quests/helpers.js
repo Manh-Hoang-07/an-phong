@@ -16,5 +16,9 @@
     return Object.assign({ exp: Math.round(expToNext(level) * e), gold: G.questGold(level, kind), items: items || [] }, extra || {});
   }
 
-  Object.assign(G, { QUEST_REWARD_KIND: KIND, questReward: rw });
+  // Linh Ngọc thưởng một lần khi hoàn thành nhiệm vụ trùm cuối mỗi chương: { id nhiệm vụ: số ngọc } (tổng 185).
+  // Gắn vào q.reward.linhNgoc ở shared/logic/quests.js; server phát qua grantNgoc (nhiệm vụ chính tuyến, mỗi nhân vật một lần).
+  const NGOC_MILESTONES = { q9: 5, c2q11: 8, c3q7: 10, c4q6: 12, c5q9: 15, c6q8: 18, c7q8: 20, c8q8: 22, c9q8: 25, c10q7: 25, c10q8: 25 };
+
+  Object.assign(G, { QUEST_REWARD_KIND: KIND, questReward: rw, NGOC_MILESTONES });
 })(typeof module === 'object' && module.exports ? require('../../core') : self.GameData);
