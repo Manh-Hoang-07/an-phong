@@ -109,6 +109,9 @@ node server/tools/check/check-shared-order.js
 npm run check:mobs
 npm run check:maps
 node server/tools/check/check-quests.js
+npm run check:skill-learning   # giới hạn kỹ năng, nhiệm vụ học kỹ năng, quà chọn class
+npm run check:socket           # khảm kỹ năng vào trang bị
+npm run check:linh-ngoc        # Linh Ngọc: mốc cốt truyện + nhiệm vụ tuần
 ```
 
 `--diff` in ra `GIỐNG HỆT` khi dữ liệu không đổi một byte nào. Đó là cách chứng minh một lần tách file

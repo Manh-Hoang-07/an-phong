@@ -100,7 +100,10 @@ Trên máy tính, muốn thử giao diện điện thoại thì thêm `?touch=1`
 
 - Thức tỉnh class ở cấp 5 tại Hội trưởng Khải: **Kiếm Sĩ** (kiếm), **Cung Thủ** (cung), **Pháp Sư** (trượng).
 - Mỗi class có **5 kỹ năng chủ động** (1 trong số đó là tuyệt kỹ, mở ở cấp 20) và **1 nội tại**.
-- **Điểm kỹ năng:** mỗi lần lên cấp +1 điểm, xong chương 1 thưởng +2, **Sách kỹ năng** (trùm rơi) +1.
+- **Điểm kỹ năng:** mỗi lần lên cấp +1 điểm, xong chương 1 thưởng +2, **Sách kỹ năng** (mua ở Lầu Trân Bảo bằng Linh Ngọc, hoặc thưởng cốt truyện) +1, tối đa 7 cuốn.
+- **Học kỹ năng thường:** không còn mua sách ở tiệm. Tới **Sư phụ kỹ năng** (`su_pho`, có ở cả 7 Tân Đô), chọn chiêu của class mình, đủ cấp kỹ năng, chưa học; trả học phí (bằng giá sách), hạ quái hợp cấp, trả nhiệm vụ để nhận **Sách kỹ năng**, rồi đọc trong Túi đồ. 146 nhiệm vụ `sk-<kỹ năng>` được sinh tự động ở `shared/logic/quests.js`; mỗi cái chỉ làm một lần. Sách giao dịch được. Khi chọn / đổi class chỉ tặng 1 sách thường yếu nhất.
+- **Giới hạn số kỹ năng đã học:** thường gốc 5 (mở rộng tối đa +2 = 7), tuyệt kỹ gốc 2 (mở rộng tối đa +1 = 3), mở rộng bằng Sách Mở Rộng Ô (bán ở Lầu Trân Bảo). Hằng số ở `shared/data/skills/index.js`.
+- **Khảm kỹ năng:** Thợ rèn (tab *Khảm kỹ năng*) gắn 1 kỹ năng thường, kể cả của class khác, vào trang bị phẩm chất Tốt trở lên; tốn 1 Sách Kỹ Năng của chính kỹ năng đó + phí như khắc ấn. Mặc đồ thì dùng ở ô V (một kỹ năng khảm có tác dụng cùng lúc), không tính vào giới hạn học. Tháo tốn phí như tẩy luyện, không hoàn sách.
   - Học kỹ năng tốn 1 điểm cho mỗi lần cộng cấp, tối đa cấp 10.
   - Mỗi cấp: sức mạnh +5%. Cấp 10: hồi chiêu -15%.
   - Cấp 5 và cấp 10 mở thêm hiệu ứng riêng của từng kỹ năng.
@@ -139,7 +142,8 @@ npm run giftcode -- remove QUA-TET
 - **Nội tại cốt truyện** nhận theo nhiệm vụ: Ý Chí Thầy Truyền, Nhận Thức Ký Sinh, Liên Minh, Trạng Thái Tự Do, Đồng Đội Bình Minh.
 - **Phụ tuyến:** Đội Bình Minh của Vy, hàng thất lạc của Chủ tiệm Tư (giảm giá và mở thêm hàng), mở rộng túi của Quản kho Bảo (+10 ô × 3 bậc) và thuốc chữa nhiễm đỏ của Dược sư Lan.
 - **Nhiệm vụ hằng ngày** ở Bảng nhiệm vụ trong Tân Đô: mỗi ngày 3 nhiệm vụ (hạ quái, thu thập Lõi năng lượng, hạ trùm), làm mới lúc 0 giờ (giờ Việt Nam). Xong cả 3 nhận thêm **6 đá cường hóa** (`DAILY_BONUS.stones`, `shared/data/quests/periodic.js`). Sách kỹ năng **không** rơi từ nhiệm vụ ngày.
-- **Nhiệm vụ hằng tuần:** hạ 200 quái và 5 trùm, nhận đá cường hóa, đá cường hóa cao, xu, kinh nghiệm và **đúng 1 Sách kỹ năng/tuần** (`WEEKLY_BOOKS`); làm mới vào thứ Hai.
+- **Nhiệm vụ hằng tuần:** hạ 200 quái và 5 trùm, nhận đá cường hóa, đá cường hóa cao, xu, kinh nghiệm (không còn thưởng sách kỹ năng) và Linh Ngọc (xem bên dưới); làm mới vào thứ Hai.
+- **Linh Ngọc kiếm trong game:** (1) mốc cốt truyện một lần mỗi nhân vật, tổng 185 (`NGOC_MILESTONES`, `shared/data/quests/helpers.js`); (2) nhiệm vụ tuần theo bảng làng: Tân Đô VII 15 (trùm) + 5 (quái), các làng thấp hơn giảm theo hệ số làng bình phương, tối đa 73/tuần nếu làm đủ 7 bảng (`WEEKLY_NGOC`). Mọi lượt cộng đi qua `grantNgoc`, có log nguồn.
 - **Quái báo trước đòn đánh:** đứng lại nháy đỏ rồi mới lao tới, chỉ gây sát thương lúc lao, nên luôn né kịp.
 - **Trùm 2 giai đoạn:** dưới 50% máu, Thạch Vương nổi giận, gọi thêm Bộ Xương Pha Lê và tung sóng đá chạy dọc mặt đất (phải nhảy qua).
 - **Âm thanh và nhạc nền** tạo bằng code, nhạc theo **chủ đề** (thành phố, rừng, hang, cổng đỏ, thiên khôi, long mạch, tinh vân, thần mộng, sáng thế) chứ không phải mỗi bản đồ một bản riêng. Bật tắt ở tab Nhân vật.
