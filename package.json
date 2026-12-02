@@ -39,7 +39,8 @@
     "check:combat": "node server/tools/check/check-combat-server.js",
     "check:combat-e2e": "node server/tools/check/check-combat-e2e.js",
     "check:balance": "node server/tools/check/check-balance.js",
-    "check:gear": "node server/tools/check/check-gear-systems.js"
+    "check:gear": "node server/tools/check/check-gear-systems.js",
+    "check:admin-gear": "node server/tools/check/check-admin-gear.js"
   },
   "engines": {
     "node": ">=22.13"

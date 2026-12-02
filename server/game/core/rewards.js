@@ -2,7 +2,7 @@
 /*
  * Phát phần thưởng cho nhân vật. Dùng chung cho mật mã quà tặng (character.js · redeem) và trang admin.
  *
- * rewards: { unlockClass, gold, exp, linhNgoc, skillPoints, items: [[id, n]], mounts: [id] }
+ * rewards: { unlockClass, gold, exp, linhNgoc, skillPoints, items: [[id, n, phẩm chất?, cường hóa?, spec?]], mounts: [id] }  (spec: xem gearspec.js)
  *
  * Gồm hai bước để người gọi chen việc của mình vào giữa:
  *   const plan = checkRewards(p, r);        // kiểm tra, ném GameError nếu không nhận được (túi đầy, thú đã có...)
@@ -13,6 +13,7 @@ const G = require('../../../shared');
 const { fail } = require('./util');
 const { bagFree, slotsNeeded, giveItem } = require('./inventory');
 const { gainGold, gainExp, grantNgoc } = require('./progress');
+const { applyGearSpec } = require('./gearspec');
 
 function checkRewards(p, r) {
   r = r || {};
@@ -50,8 +51,12 @@ function applyRewards(p, plan, ev, src) {
     if (!G.learnSuperUlt(p, id)) continue;
     ev.push({ t: 'msg', text: `[Hệ thống] Nhận Tuyệt Phẩm: ${G.SKILLS[id].icon} ${G.SKILLS[id].name}. Gắn vào ô R/X/Z để dùng.`, color: '#d66cff' });
   }
-  // Dòng vật phẩm [id, số lượng, phẩm chất?, cấp cường hóa?]: trang bị có chỉ định thì tạo đúng phẩm chất / cấp (admin), còn lại như cũ
-  for (const [id, n, q, plus] of items) giveItem(p, id, Math.max(1, Math.floor(n)), ev, (q || plus) && G.ITEMS[id].slot ? { q: q || undefined, plus: plus || 0 } : undefined);
+  // Dòng vật phẩm [id, số lượng, phẩm chất?, cấp cường hóa?, spec?]: trang bị có chỉ định thì tạo đúng như vậy (admin), còn lại như cũ
+  for (const [id, n, q, plus, spec] of items) {
+    const before = p.bag.length;
+    giveItem(p, id, Math.max(1, Math.floor(n)), ev, (q || plus) && G.ITEMS[id].slot ? { q: q || undefined, plus: plus || 0 } : undefined);
+    if (spec && G.ITEMS[id].slot) for (const inst of p.bag.slice(before)) applyGearSpec(inst, spec);
+  }
   for (const id of newMounts) {
     p.mounts.owned.push(id);
     const petStats = G.companionStats(p, id);

@@ -44,6 +44,110 @@
   const nameOf = {};   // id vật phẩm → tên
   const skillName = {};   // id kỹ năng / Tuyệt Phẩm → tên
   const mountName = {};   // id thú → tên
+  const affName = {      // loại dòng phụ → tên (có sẵn để đọc danh sách mã / nhật ký)
+    hp: 'Máu', mp: 'Năng lượng', atk: 'Tấn công', def: 'Phòng thủ', crit: 'Chí mạng', lifesteal: 'Hút máu', cdr: 'Giảm hồi chiêu',
+    speed: 'Tốc chạy', critdmg: 'Sát thương chí mạng', boss: 'Sát thương lên trùm', goldfind: 'Xu rơi thêm', expfind: 'Kinh nghiệm thêm',
+  };
+
+  // ---------------------------------------------------------------- Chỉnh chi tiết một trang bị
+  // Để trống = server tự quyết như bình thường. Giới hạn do server kiểm (server/game/core/gearspec.js).
+  function specText(s) {
+    if (!s) return '';
+    const p = [];
+    if (s.roll !== undefined) p.push(`chỉ số chính ${s.roll}%`);
+    if (s.aff) p.push(s.aff.length ? 'dòng phụ ' + s.aff.map(([k, v]) => `${affName[k] || k} ${v}%`).join(', ') : 'không dòng phụ');
+    if (s.seal) p.push('đã khắc ấn');
+    if (s.socket) p.push('khảm ' + (skillName[s.socket] || s.socket));
+    if (s.dur !== undefined) p.push(`độ bền ${s.dur}%`);
+    if (s.nhiem) p.push('nhiễm bậc ' + s.nhiem);
+    return p.length ? ` [${p.join('; ')}]` : '';
+  }
+
+  function gearEditor(info, qSel) {
+    for (const a of info.affixes) affName[a.k] = a.name;
+    const numIn = (min, max, ph) => h('input', { type: 'number', min, max, step: 1, placeholder: ph });
+    const roll = numIn(80, 120, 'ngẫu nhiên');
+    const custom = h('input', { type: 'checkbox' });
+    const lines = [];
+    for (let i = 0; i < CAT.gear.maxAffix; i++) {
+      const sel = h('select', null, h('option', { value: '' }, '— trống —'), info.affixes.map((a) => h('option', { value: a.k }, a.name)));
+      const pct = h('input', { class: 'q', type: 'number', min: 0, max: 100, step: 1, value: 100, title: 'Độ tốt của dòng (%)' });
+      const val = h('span', { class: 'muted' });
+      lines.push({ sel, pct, val, el: h('div', { class: 'affline' }, sel, pct, h('span', { class: 'muted' }, '%'), val) });
+    }
+    const affBox = h('div', null, lines.map((l) => l.el));
+    const seal = h('input', { type: 'checkbox', disabled: info.special });
+    const socket = h('select', { disabled: !!info.grantsSkill || info.special },
+      h('option', { value: '' }, info.grantsSkill ? 'Gắn liền: ' + (skillName[info.grantsSkill] || info.grantsSkill) : '— không —'),
+      CAT.gear.skills.map((s) => h('option', { value: s.id }, s.name)));
+    const dur = numIn(0, 100, info.durInfinite ? 'vô hạn' : '100');
+    dur.disabled = info.durInfinite;
+    const nhiem = h('select', { disabled: info.special }, h('option', { value: '' }, '— sạch —'),
+      Array.from({ length: CAT.gear.nhiemMax }, (_, i) => h('option', { value: i + 1 }, 'Bậc ' + (i + 1))));
+    const perf = h('b', null);
+
+    function refresh() {
+      affBox.style.display = custom.checked ? '' : 'none';
+      const parts = [];
+      for (const l of lines) {
+        const a = info.affixes.find((x) => x.k === l.sel.value);
+        l.pct.disabled = !a;
+        if (!a) { l.val.textContent = ''; continue; }
+        const p = Math.max(0, Math.min(100, Number(l.pct.value) || 0)) / 100;
+        const v = a.min + (a.max - a.min) * p;
+        l.val.textContent = '+' + (a.unit === '%' ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v))) + a.unit;
+        parts.push(p);
+      }
+      const randomAff = !custom.checked && ((CAT.gear.qualityAffix[qSel.value] || 0) > 0 || seal.checked);
+      if (roll.value === '' || randomAff) { perf.textContent = 'ngẫu nhiên'; return; }
+      const all = [(Number(roll.value) - 80) / 40, ...(custom.checked ? parts : [])];
+      perf.textContent = Math.round(all.reduce((s, x) => s + x, 0) / all.length * 100) + '%';
+    }
+    // Điền sẵn đồ hoàn hảo: chỉ số chính 120%, đủ số dòng theo phẩm chất (thêm 1 nếu khắc ấn), mọi dòng 100%
+    function maxOut() {
+      roll.value = 120;
+      custom.checked = true;
+      const want = Math.min(CAT.gear.maxAffix, (CAT.gear.qualityAffix[qSel.value] || 0) + (seal.checked ? 1 : 0));
+      const used = new Set(lines.slice(0, want).map((l) => l.sel.value).filter(Boolean));
+      const order = ['atk', 'hp', 'def', 'crit', ...info.affixes.map((a) => a.k)];
+      lines.forEach((l, i) => {
+        if (i >= want) l.sel.value = '';
+        else if (!l.sel.value) { l.sel.value = order.find((k) => !used.has(k)); used.add(l.sel.value); }
+        l.pct.value = 100;
+      });
+      refresh();
+    }
+
+    const el = h('div', { class: 'gear-edit' },
+      h('div', { class: 'grid' },
+        h('label', { class: 'f' }, 'Chỉ số chính % (80–120)', roll),
+        h('label', { class: 'f' }, 'Độ bền % (0–100)', dur),
+        h('label', { class: 'f' }, 'Kỹ năng khảm (đồ Tốt trở lên)', socket),
+        h('label', { class: 'f' }, 'Nhiễm đỏ', nhiem)),
+      h('div', { class: 'row', style: 'margin:10px 0 6px;gap:14px' },
+        h('label', null, custom, ' Tự chọn dòng phụ'), h('label', null, seal, ' Đã khắc ấn'),
+        h('button', { type: 'button', onclick: maxOut }, 'Điền hoàn hảo 100%'),
+        h('span', { class: 'muted' }, 'Độ hoàn hảo: ', perf)),
+      affBox);
+    el.addEventListener('input', refresh);
+    el.addEventListener('change', refresh);
+    refresh();
+
+    return {
+      el, refresh,
+      read() {
+        const s = {};
+        if ([roll, dur, ...lines.map((l) => l.pct)].some((x) => x.validity.badInput)) throw new Error('Có ô số trong phần chi tiết không hợp lệ.');
+        if (roll.value !== '') s.roll = Number(roll.value);
+        if (custom.checked) s.aff = lines.filter((l) => l.sel.value).map((l) => [l.sel.value, Number(l.pct.value)]);
+        if (seal.checked) s.seal = true;
+        if (socket.value) s.socket = socket.value;
+        if (dur.value !== '' && Number(dur.value) !== 100) s.dur = Number(dur.value);
+        if (nhiem.value) s.nhiem = Number(nhiem.value);
+        return Object.keys(s).length ? s : null;
+      },
+    };
+  }
 
   // ---------------------------------------------------------------- Khung nhập phần thưởng (dùng cho Tặng và Tạo mã)
   function rewardForm(root) {
@@ -52,16 +156,34 @@
     // Phẩm chất + cấp cường hóa: chỉ dùng được với trang bị (chọn món khác thì hai ô này mờ đi)
     const QUALS = [[0, 'Phẩm chất: chuẩn'], [1, 'Thường'], [2, 'Tốt'], [3, 'Hiếm'], [4, 'Huyền thoại']];
     // Chỉ khóa hai ô khi CHẮC CHẮN món đó không phải trang bị (server cũ chưa gửi cờ gear thì cứ để mở)
-    const gearOf = (txt) => { const m = /(([w-]+))s*$/.exec(txt.trim()); const it = CAT.items.find((x) => x.id === (m ? m[1] : txt.trim())); return !(it && it.gear === false); };
+    const idOf = (txt) => { const m = /\(([\w\-]+)\)\s*$/.exec(txt.trim()); return m ? m[1] : txt.trim(); };
+    const gearOf = (txt) => { const it = CAT.items.find((x) => x.id === idOf(txt)); return !(it && it.gear === false); };
     const addRow = () => {
       const idIn = h('input', { list: 'dl-items', placeholder: 'Vật phẩm (gõ tên để tìm)', 'data-it': 'id' });
       const qSel = h('select', { 'data-it': 'quality', title: 'Phẩm chất (chỉ trang bị)' }, QUALS.map(([v, t]) => h('option', { value: v }, t)));
       const plusIn = h('input', { class: 'q', type: 'number', min: 0, max: CAT.caps.plusMax || 12, value: 0, title: 'Cấp cường hóa +0…+' + (CAT.caps.plusMax || 12) + ' (chỉ trang bị)', 'data-it': 'plus' });
-      idIn.addEventListener('input', () => { const g = gearOf(idIn.value); qSel.disabled = !g; plusIn.disabled = !g; if (!g) { qSel.value = '0'; plusIn.value = 0; } });
-      items.append(h('div', { class: 'it' }, idIn,
+      const box = h('div', { class: 'itembox' });
+      let editor = null, ticket = 0;
+      const closeEditor = () => { ticket++; if (editor) editor.el.remove(); editor = null; box.spec = null; };
+      const tune = h('button', { type: 'button', title: 'Chỉnh chi tiết thông số trang bị', onclick: guard(async () => {
+        if (editor) { closeEditor(); return; }
+        const id = idOf(idIn.value);
+        if (!nameOf[id] || !gearOf(id)) throw new Error('Chọn một trang bị trước.');
+        const mine = ++ticket;
+        const { item } = await api('item', { id });
+        if (mine !== ticket) return;   // đã đổi món / bấm lại trong lúc chờ
+        if (qSel.value === '0') qSel.value = '4';
+        editor = gearEditor(item, qSel);
+        box.spec = editor.read;
+        box.append(editor.el);
+      }) }, '⚙ Chi tiết');
+      idIn.addEventListener('input', () => { closeEditor(); const g = gearOf(idIn.value); qSel.disabled = !g; plusIn.disabled = !g; tune.disabled = !g; if (!g) { qSel.value = '0'; plusIn.value = 0; } });
+      qSel.addEventListener('change', () => { if (editor) editor.refresh(); });
+      box.append(h('div', { class: 'it' }, idIn,
         h('input', { class: 'q', type: 'number', min: 1, max: CAT.caps.itemQty, value: 1, 'data-it': 'n' }),
-        qSel, plusIn,
-        h('button', { type: 'button', onclick: (e) => e.target.parentNode.remove() }, '✕')));
+        qSel, plusIn, tune,
+        h('button', { type: 'button', onclick: () => box.remove() }, '✕')));
+      items.append(box);
     };
     const cls = h('select', { 'data-k': 'unlockClass' }, h('option', { value: '' }, '— không —'), CAT.schools.map((s) => h('option', { value: s.id }, s.name)));
     const mount = h('select', { 'data-k': 'mount' }, h('option', { value: '' }, '— không —'), CAT.mounts.map((m) => h('option', { value: m.id }, m.name)));
@@ -81,7 +203,8 @@
           if (v !== '') { r[k] = Number(v); if (r[k]) parts.push(`${fmt(r[k])} ${{ gold: 'xu', exp: 'kinh nghiệm', linhNgoc: 'Linh Ngọc', skillPoints: 'điểm kỹ năng' }[k]}`); }
         }
         const its = [];
-        for (const row of items.querySelectorAll('.it')) {
+        for (const box of items.querySelectorAll('.itembox')) {
+          const row = box.querySelector('.it');
           const txt = row.querySelector('[data-it="id"]').value.trim();
           if (!txt) continue;
           const m = /\(([\w\-]+)\)\s*$/.exec(txt);
@@ -90,9 +213,11 @@
           const n = Number(row.querySelector('[data-it="n"]').value);
           const quality = Number(row.querySelector('[data-it="quality"]').value) || 0;
           const plus = Number(row.querySelector('[data-it="plus"]').value) || 0;
-          const gear = quality || plus;
-          its.push(gear ? [id, n, quality, plus] : [id, n]);
-          parts.push(`${nameOf[id]}${plus ? ' +' + plus : ''} ×${n}${quality ? ' (' + QUALS[quality][1] + ')' : ''}`);
+          const spec = box.spec ? box.spec() : null;
+          if (spec && !quality) throw new Error(`${nameOf[id]}: chọn phẩm chất trước khi chỉnh chi tiết.`);
+          if (spec) its.push([id, n, quality, plus, spec]);
+          else its.push(quality || plus ? [id, n, quality, plus] : [id, n]);
+          parts.push(`${nameOf[id]}${plus ? ' +' + plus : ''} ×${n}${quality ? ' (' + QUALS[quality][1] + ')' : ''}${specText(spec)}`);
         }
         if (its.length) r.items = its;
         const c = cls.value; if (c) { r.unlockClass = c; parts.push('mở khóa ' + (CAT.schools.find((s) => s.id === c) || {}).name); }
@@ -375,7 +500,7 @@
     if (r.exp) p.push(fmt(r.exp) + ' kinh nghiệm');
     if (r.linhNgoc) p.push(fmt(r.linhNgoc) + ' 💎');
     if (r.skillPoints) p.push(fmt(r.skillPoints) + ' điểm kỹ năng');
-    for (const [id, n] of r.items || []) p.push(`${nameOf[id] || id} ×${n}`);
+    for (const [id, n, q, plus, spec] of r.items || []) p.push(`${nameOf[id] || id}${plus ? ' +' + plus : ''} ×${n}${q ? ' (phẩm chất ' + q + ')' : ''}${specText(spec)}`);
     if (r.unlockClass) p.push('mở khóa ' + ((CAT.schools.find((s) => s.id === r.unlockClass) || {}).name || r.unlockClass));
     for (const m of r.mounts || []) p.push('thú ' + ((CAT.mounts.find((x) => x.id === m) || {}).name || m));
     return p.join(', ') || '—';

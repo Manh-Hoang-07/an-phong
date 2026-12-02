@@ -114,16 +114,19 @@
     const n = count != null ? count : QUALITY_AFFIX[q];
     const keys = Object.keys(AFFIXES);
     const out = [];
-    const lv = def.level || 1;
     while (out.length < n && keys.length) {
       const k = keys.splice(Math.floor(Math.random() * keys.length), 1)[0];
-      const a = AFFIXES[k];
       const p = Math.random();
-      let v = a.min(lv) + (a.max(lv) - a.min(lv)) * p;
-      v = a.unit === '%' ? r1(v) : Math.max(1, Math.round(v));
-      out.push([k, v, Math.round(p * 100) / 100]);
+      out.push([k, affixValue(def, k, p), Math.round(p * 100) / 100]);
     }
     return out;
+  }
+
+  // Giá trị một dòng phụ ở độ tốt p (0..1) theo cấp món
+  function affixValue(def, k, p) {
+    const a = AFFIXES[k], lv = def.level || 1;
+    const v = a.min(lv) + (a.max(lv) - a.min(lv)) * p;
+    return a.unit === '%' ? r1(v) : Math.max(1, Math.round(v));
   }
 
   // Tạo một món mới. opts.plain = true: đồ cửa hàng (thường, chỉ số chuẩn 100%, không dòng phụ)
@@ -367,7 +370,7 @@
     return isBroken(inst) ? Math.floor(base * DUR().BROKEN_SELL) : base;
   }
 
-  Object.assign(G, { durInfinite, mobFactor, gradeWear, durMax, durCur, isBroken, durPct, weaponWearPts, armorWearPts, applyWear, applyDeathWear, repairCost, repairFull, setOfLevel, setOfItem, setCounts, setBonusOf, statLabel, statUnit, upgradeCost, stoneTotal, upgradeFailDrops, normalizeInst, instStats, rollQuality, rollAffixes, makeInst, perfection, sellPrice,
+  Object.assign(G, { durInfinite, mobFactor, gradeWear, durMax, durCur, isBroken, durPct, weaponWearPts, armorWearPts, applyWear, applyDeathWear, repairCost, repairFull, setOfLevel, setOfItem, setCounts, setBonusOf, statLabel, statUnit, upgradeCost, stoneTotal, upgradeFailDrops, normalizeInst, instStats, rollQuality, rollAffixes, affixValue, makeInst, perfection, sellPrice,
     PERFECT_MIN, SEAL_AFFIX_COUNT, canSeal, sealCost, SOCKET_MIN_Q, socketCost, unsocketCost, socketBlock, unsocketBlock,
     NHIEM_STAT_MUL, NHIEM_HP_PENALTY, NHIEM_MAX, NHIEM_CHANCE, isRedGate, rollNhiem, isNhiem, nhiemLoad, nhiemHpMul, cleanseNhiem, nhiemText });
 })(typeof module === 'object' && module.exports ? require('../core') : self.GameData);
