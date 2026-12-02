@@ -35,8 +35,8 @@ function grantCompanionExp(p, a, base, ev) {
       if (leveled) {
         for (const sk of G.SUMMON_SKILLS[id] || []) if (sk.lv > lvBefore && sk.lv <= u.lv) ev.push({ t: 'msg', text: `${G.SUMMONS[id].name} học được kỹ năng ${sk.icon} ${sk.name}!`, color: '#8be9ff' });
         const st = G.summonUnitStats(p, id), state = p.summons.states[id] || (p.summons.states[id] = {});
-        state.hp = st.maxHp; state.mp = st.maxMp; state.sta = st.maxSta;
-        ev.push({ t: 'msg', text: `${G.SUMMONS[id].name} lên cấp ${u.lv}! Hồi đầy sức mạnh.`, color: '#8be9ff' });
+        if (!G.summonDown(p, id)) { state.hp = st.maxHp; state.mp = st.maxMp; state.sta = st.maxSta; }   // đang gục thì vẫn phải gọi lại
+        ev.push({ t: 'msg', text: `${G.SUMMONS[id].name} lên cấp ${u.lv}!${G.summonDown(p, id) ? '' : ' Hồi đầy sức mạnh.'}`, color: '#8be9ff' });
       }
     }
   }
@@ -110,7 +110,11 @@ function killOne(p, a, ev, lk, now) {
         // Lưu luôn thông số quái lúc bị hạ để xem lại trong bảng Bóng Ma
         const soul = { uid: p.shadows.nextId++, monster: a.monster, stats: G.monSnapshot(a.monster, p.map) };
         p.shadows.roster.push(soul);
-        if (p.shadows.enabled && p.shadows.active.length < G.SHADOW_PARTY) p.shadows.active.push(soul.uid);
+        // Đội hình đang gọi còn chỗ: bóng mới ra trận luôn nếu đủ MP trả giá gọi
+        if (p.shadows.enabled && p.shadows.active.length < G.SHADOW_PARTY) {
+          const cost = G.shadowSummonCost(soul, G.calcStats(p, { form: !!p.formActive }).costMul || 1);
+          if ((p.mp || 0) >= cost) { p.mp -= cost; p.shadows.active.push(soul.uid); }
+        }
         ev.push({ t: 'msg', text: `${mon.name} đã được lưu thành bóng ma (${p.shadows.roster.length}/${G.SHADOW_ROSTER}).`, color: '#c6a7ff' });
       } else if (!p.shadows.fullNotice) {
         p.shadows.fullNotice = true;
@@ -271,7 +275,7 @@ function applyFusion(p) {
   // Cái giá: mất trắng bộ sưu tập.
   p.shadows.roster = [];
   p.shadows.active = [];
-  p.shadows.enabled = false;
+  G.shadowDismiss(p);
   p.shadows.fullNotice = false;
   // Máu hiện tại giữ nguyên, chỉ trần tăng — dung hợp không hồi máu miễn phí.
   const st = G.calcStats(p, { form: !!p.formActive });

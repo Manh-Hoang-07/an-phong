@@ -1,5 +1,5 @@
 'use strict';
-/* UI · Thú đồng hành: thú nhận bằng mã quà tặng, chỉ số cố định theo loài, mặc được trang bị thú. */
+/* UI · Thú đồng hành: thú hỗ trợ nhận bằng mã quà tặng, mỗi lần gọi 1 con, mỗi loài một nội tại, mặc được trang bị thú. */
 (() => {
   const { G, esc } = UI._;
 
@@ -19,17 +19,19 @@
       <div class="pet-head-ic">🐕</div>
       <div class="pet-head-txt">
         <b>Thú đồng hành</b>
-        <small>Nhận qua mã quà tặng · Chỉ số cố định theo loài, không lên cấp · Mạnh hơn nhờ trang bị thú</small>
+        <small>Nhận qua mã quà tặng · Chỉ số lớn theo cấp của bạn, thêm trang bị thú · Mỗi loài một nội tại</small>
       </div>
       <div class="pet-head-count"><b>${summoned.length}</b><small>đang theo</small></div>
     </div>
-    <p class="muted pet-note">Có thể triệu hồi nhiều thú cùng lúc. Chúng đi theo, tự đánh quái gần đó và nhận một phần sát thương khi bạn bị đánh. HP, MP và thể lực tự hồi khi yên chiến.</p>`;
+    <p class="muted pet-note">Mỗi lần gọi 1 thú. Thú đi theo, đánh quái bạn đang đánh, bị quái phản đòn và đỡ thay bạn một phần sát thương. Nội tại có tác dụng khi thú còn sống; thú gục thì trả MP để gọi lại.</p>`;
 
     const cards = Object.entries(G.MOUNTS).map(([id, m]) => {
       const has = own.includes(id), on = summoned.includes(id), pet = pets[id] || {};
       const ps = G.companionStats(p, id);
       const petSkillId = p.mounts?.skills?.[id] || p.mounts?.skill || 'bite';
       const petSkill = G.PET_SKILLS[petSkillId] || G.PET_SKILLS.bite;
+      const down = on && G.mountDown(p, id);
+      const recallBtn = down ? `<button class="btn small primary" data-act="mount_recall">↻ Gọi lại · ${G.mountRecallCost(p, App.stats?.costMul || 1)} MP</button>` : '';
 
       const btn = !has ? '<span class="pet-lock">🔒 Nhận qua mã quà tặng</span>'
         : on ? `<button class="btn small" data-act="mount_set" data-id="${id}">Thu hồi</button>`
@@ -48,20 +50,21 @@
           ${bar('⚡', pet.sta ?? ps.maxSta, ps.maxSta, 'sta')}
         </div>
         ${skillSlot}
-        <small class="muted">Đang tự dùng ${esc(petSkill.name)}; thú gục sẽ hồi sinh sau 15 giây.</small>` : '';
+        <small class="muted">${down ? 'Thú đang gục: không đánh, không đỡ, mất nội tại.' : `Đang tự dùng ${esc(petSkill.name)}.`}</small>` : '';
 
       return `<div class="pet-card${has ? '' : ' locked'}${on ? ' on' : ''}">
         <div class="pet-card-top">
           <div class="pet-ava">${m.icon}</div>
           <div class="pet-id">
-            <b>${esc(m.name)}${on ? ' <span class="okc">· đã triệu hồi</span>' : ''}</b>
+            <b>${esc(m.name)}${down ? ' <span class="muted">· 💀 đã gục</span>' : on ? ' <span class="okc">· đang theo</span>' : ''}</b>
             <small>${esc(m.desc)}</small>
+            <small class="okc">✦ ${esc(m.passiveText)}</small>
             <div class="pet-stats">
               <span>❤ ${Math.round(ps.maxHp)}</span><span>⚔ ${Math.round(ps.atk)}</span>
               <span>🛡 ${Math.round(ps.def)}</span><span>💠 ${Math.round(ps.maxMp)}</span>
             </div>
           </div>
-          <div class="pet-card-act">${btn}</div>
+          <div class="pet-card-act">${recallBtn}${btn}</div>
         </div>
         ${live}
         ${has ? UI._.petGearHtml(id) : ''}

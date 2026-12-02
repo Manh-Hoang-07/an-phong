@@ -43,6 +43,30 @@
     };
   }
 
+  // ===== Giá gọi / duy trì và máu của bóng ma =====
+  // Máu hiện tại lưu ở soul.hp (không có = đầy), bóng đã gục: soul.dead. Giải trừ đội hình xoá cả hai (lần gọi sau trả đủ giá).
+  function shadowMpOf(soul, rate, costMul) {
+    const mon = G.MONSTERS[soul.monster];
+    if (!mon) return 0;
+    const gm = G.gradeOf(mon) === 'normal' ? 1 : G.SHADOW_COST.elite;
+    return G.ref('mp', shadowLevelOf(soul)) * rate * gm * (costMul || 1);
+  }
+  const shadowSummonCost = (soul, costMul) => Math.max(1, Math.round(shadowMpOf(soul, G.SHADOW_COST.summon, costMul)));
+  const shadowUpkeep = (soul, costMul) => shadowMpOf(soul, G.SHADOW_COST.upkeep, costMul);   // MP mỗi giây
+  // Các bóng trong đội hình (còn sống hoặc đã gục)
+  function shadowTeam(player) {
+    const sh = player && player.shadows;
+    if (!sh || !Array.isArray(sh.active)) return [];
+    return sh.active.slice(0, SHADOW_PARTY).map((uid) => (sh.roster || []).find((x) => x.uid === uid)).filter(Boolean);
+  }
+  function shadowRevive(soul) { delete soul.hp; delete soul.dead; }
+  function shadowDismiss(player) {
+    const sh = player && player.shadows;
+    if (!sh) return;
+    sh.enabled = false;
+    for (const soul of sh.roster || []) shadowRevive(soul);
+  }
+
   // ===== Siêu tuyệt kỹ Tử Linh Dung Hợp =====
   // Cộng dồn chỉ số của TOÀN BỘ bộ sưu tập (kể cả bóng không triệu hồi) vào người chơi.
   //
@@ -76,5 +100,6 @@
     return { hp: Math.round(out.hp), mp: Math.round(out.mp), sta: Math.round(out.sta), def: Math.round(out.def), count: out.count };
   }
 
-  Object.assign(G, { SHADOW_MUL, shadowTrueLv, shadowLevelOf, shadowStats, SHADOW_ROSTER, SHADOW_PARTY, FUSION, shadowFusion });
+  Object.assign(G, { SHADOW_MUL, shadowTrueLv, shadowLevelOf, shadowStats, SHADOW_ROSTER, SHADOW_PARTY, FUSION, shadowFusion,
+    shadowSummonCost, shadowUpkeep, shadowTeam, shadowRevive, shadowDismiss });
 })(typeof module === 'object' && module.exports ? require('../../core') : self.GameData);

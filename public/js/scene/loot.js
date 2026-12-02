@@ -73,11 +73,11 @@ WorldScene.mix(class WorldLoot {
   }
 
   // Bấm vào đồ rơi để nhặt (không còn tự nhặt khi đứng gần): túi đầy cũng không còn bị thử lại liên tục.
-  pickLoot(lid) {
+  pickLoot(lid, auto) {
     const e = this.loots && this.loots.get(lid);
     const pl = this.player;
     if (!e || e.pending || this.dead || this.changing || !pl) return;
-    if (Math.abs(pl.x - e.l.x) > 150 || Math.abs(pl.body.bottom - e.l.y) > 110) {
+    if (!this.lootInReach(e.l)) {
       this.floatText(e.l.x, e.l.y - 40, 'Lại gần hơn để nhặt', '#ffe082', 12);
       return;
     }
@@ -85,15 +85,30 @@ WorldScene.mix(class WorldLoot {
     Net.action('pickup', { lid }, { silent: true }).then((r) => {
       if (r.ok) return;
       e.pending = false;
+      if (auto) this.autoLootAt = this.time.now + 15000;   // thú nhặt hụt (túi đầy...): nghỉ một lúc, không thử dồn dập
       if (r.error) UI.log(r.error, '#ef5350');
       if (r.error === 'Món đồ đã biến mất.') this.removeLoot(lid);
     });
   }
 
-  // Chỉ dọn đồ hết hạn; việc nhặt do người chơi bấm (pickLoot)
+  lootInReach(l) {
+    const pl = this.player;
+    return Math.abs(pl.x - l.x) <= 150 && Math.abs(pl.body.bottom - l.y) <= 110;
+  }
+
+  // Thú đồng hành có nội tại tự nhặt (Sói Xám): mỗi nhịp nhặt một món trong tầm
+  petAutoLoot() {
+    const now = this.time.now;
+    if (now < (this.autoLootAt || 0) || !this.player?.body || !GameData.mountPassive(App.player).loot) return;
+    this.autoLootAt = now + 400;
+    for (const [lid, e] of this.loots) if (!e.pending && this.lootInReach(e.l)) { this.pickLoot(lid, true); break; }
+  }
+
+  // Dọn đồ hết hạn; việc nhặt do người chơi bấm (pickLoot) hoặc thú đồng hành tự nhặt
   updateLoot() {
     if (!this.loots || !this.loots.size) return;
     const now = App.serverNow();
     for (const [lid, e] of this.loots) if (e.l.until < now) this.removeLoot(lid);
+    this.petAutoLoot();
   }
 });

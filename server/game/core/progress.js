@@ -2,7 +2,7 @@
 /* Luật chơi phía server · Tiến độ nhân vật: kinh nghiệm, xu, class, giới hạn máu / năng lượng. */
 const G = require('../../../shared');
 const { fmt } = require('./util');
-const { giveItem } = require('./inventory');
+const { giveItem, addItem } = require('./inventory');
 
 // ------------------------------------------------------------ Kinh nghiệm
 function gainExp(p, amount, ev) {
@@ -47,6 +47,33 @@ function storageFor(p, mapId) {
   if (!p.storageByMap || typeof p.storageByMap !== 'object') p.storageByMap = {};
   if (!Array.isArray(p.storageByMap[mapId])) p.storageByMap[mapId] = [];
   return p.storageByMap[mapId];
+}
+
+// Mất kỹ năng Triệu Hồi Linh Thú (tiến hóa Tử Linh...) thì trang bị trên linh thú không còn tháo được: tự trả về túi;
+// túi đầy thì cất kho; cả hai đầy vẫn cất vào túi (vượt giới hạn) để không mất đồ.
+function returnSummonGear(p, ev) {
+  if (G.skillLevel(p, 'th5') || !p.petGear) return;
+  const names = [];
+  let toStorage = false;
+  for (const petId of Object.keys(G.SUMMONS)) {
+    const gear = p.petGear[petId];
+    if (!gear) continue;
+    for (const slot of Object.keys(gear)) {
+      const id = gear[slot];
+      if (!id || !G.ITEMS[id]) continue;
+      if (!addItem(p, id, 1)) {
+        const kho = storageFor(p, G.villageOf(p.map) || G.START_MAP);
+        const e = kho.find((x) => x.id === id);
+        if (e) { e.qty += 1; toStorage = true; }
+        else if (kho.length < G.STORAGE_SIZE) { kho.push({ uid: p.nextUid++, id, qty: 1, plus: 0 }); toStorage = true; }
+        else p.bag.push({ uid: p.nextUid++, id, qty: 1, plus: 0 });
+      }
+      gear[slot] = null;
+      names.push(G.ITEMS[id].name);
+    }
+  }
+  if (p.summons) p.summons.enabled = false;
+  if (names.length && ev) ev.push({ t: 'msg', text: `[Hệ thống] Đã trả trang bị linh thú về túi${toStorage ? ' / kho' : ''}: ${names.join(', ')}.`, color: '#ffb74d' });
 }
 
 // Vũ khí đang cầm không đúng loại của class (đổi class, hoặc dữ liệu từ trước khi tách vũ khí theo class):
@@ -115,8 +142,9 @@ function setSchool(p, school, ev) {
   }
   if (lost && ev) ev.push({ t: 'msg', text: `[Hệ thống] ${lost} kỹ năng của class cũ đã mất${refund ? `, hoàn ${refund} điểm kỹ năng` : ''}.`, color: '#ffb74d' });
   giveStarterBooks(p, ev);
+  returnSummonGear(p, ev);
   unequipWrongWeapon(p, ev);
-  if (school !== 'tu_linh_thuat_su' && p.shadows) p.shadows.enabled = false;
+  if (school !== 'tu_linh_thuat_su') G.shadowDismiss(p);
   p.formActive = false;
   const st = G.calcStats(p, { form: false });
   p.hp = st.maxHp; p.mp = st.maxMp;
@@ -135,4 +163,4 @@ function clampHpMp(p) {
   if (p.mp != null) p.mp = Math.min(p.mp, st.maxMp);
 }
 
-module.exports = { learnNewSkill, gainExp, gainGold, grantNgoc, setSchool, resetCost, clampHpMp, unequipWrongWeapon, storageFor };
+module.exports = { returnSummonGear, learnNewSkill, gainExp, gainGold, grantNgoc, setSchool, resetCost, clampHpMp, unequipWrongWeapon, storageFor };

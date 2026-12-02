@@ -10,7 +10,7 @@ const G = require('../../shared');
 const { GameError, fail } = require('./core/util');
 const { pruneLoot, reforgeCost, salvageStones, addItem } = require('./core/inventory');
 const { questComplete, currentQuest } = require('./core/quests');
-const { resetCost, unequipWrongWeapon, storageFor, grantNgoc } = require('./core/progress');
+const { resetCost, unequipWrongWeapon, storageFor, grantNgoc, returnSummonGear } = require('./core/progress');
 const { ensureBoards } = require('./core/periodic');
 
 // Mọi hành động: tên → hàm (p, a, ev, userId)
@@ -156,6 +156,7 @@ function migrate(p) {
   if (!Array.isArray(p.mounts.summoned)) p.mounts.summoned = p.mounts.active ? [p.mounts.active] : [];
   p.mounts.summoned = [...new Set(p.mounts.summoned.filter(id => p.mounts.owned.includes(id)))];
   if (p.mounts.active && !p.mounts.summoned.includes(p.mounts.active)) p.mounts.summoned.unshift(p.mounts.active);
+  p.mounts.summoned = p.mounts.summoned.slice(0, 1);   // mỗi lần chỉ 1 thú đồng hành (vẫn giữ quyền sở hữu các con khác)
   p.mounts.active = p.mounts.summoned[0] || null;
   if (!G.PET_SKILLS[p.mounts.skill]) p.mounts.skill = 'bite';
   if (!p.mounts.skills || typeof p.mounts.skills !== 'object' || Array.isArray(p.mounts.skills)) p.mounts.skills = {};
@@ -202,6 +203,7 @@ function migrate(p) {
     if (!p.summons.states[id] || typeof p.summons.states[id] !== 'object') p.summons.states[id] = {};
   }
   p.summons.v = 1;
+  returnSummonGear(p, null);   // người đã tiến hóa trước đây còn đồ kẹt trên linh thú
   if (!p.unlocks || typeof p.unlocks !== 'object') p.unlocks = {};
   if (!Array.isArray(p.perks)) p.perks = [];
   p.perks = p.perks.filter(id => G.PERKS[id]);

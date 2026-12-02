@@ -8,8 +8,8 @@ const UI = (() => {
 
   const skIcon = (id) => (G.SKILLS[id] && G.SKILLS[id].icon) || '✨';
   // Túi đồ và Trang bị là hai bảng riêng. Hội nhóm và Cấu hình là tab trong cùng bảng (không còn nút riêng trên HUD).
-  const MENU_TABS = [['bag', '🎒 Túi đồ'], ['equip', '🛡 Trang bị'], ['char', '🥋 Nhân vật'], ['skills', '✨ Kỹ năng'], ['quest', '📜 Nhiệm vụ'], ['mount', '🐾 Thú triệu hồi'], ['companion', '🐕 Thú đồng hành'], ['shadows', '☠ Bóng ma'], ['party', '👥 Hội nhóm'], ['config', '⚙️ Cấu hình']];
-  // Thú triệu hồi: chỉ khi đã học kỹ năng Triệu Hồi Linh Thú; Bóng ma: chỉ Tử Linh Thuật Sư; Thú đồng hành: ai cũng có tab
+  const MENU_TABS = [['bag', '🎒 Túi đồ'], ['equip', '🛡 Trang bị'], ['char', '🥋 Nhân vật'], ['skills', '✨ Kỹ năng'], ['quest', '📜 Nhiệm vụ'], ['mount', '🐾 Linh thú'], ['companion', '🐕 Thú đồng hành'], ['shadows', '☠ Bóng ma'], ['party', '👥 Hội nhóm'], ['config', '⚙️ Cấu hình']];
+  // Linh thú: chỉ khi đã học kỹ năng Triệu Hồi Linh Thú; Bóng ma: chỉ Tử Linh Thuật Sư; Thú đồng hành: ai cũng có tab
   const hasSummon = () => G.skillLevel(App.player || {}, 'th5') > 0;
   const visibleTabs = () => MENU_TABS.filter(([k]) => (k !== 'shadows' || App.player?.school === 'tu_linh_thuat_su' || (App.player?.school === 'trieu_hoi_su' && App.player?.advancement?.unlocked?.tu_linh_thuat_su)) && (k !== 'mount' || hasSummon()));
   const petPanel = () => (hasSummon() ? 'mount' : 'companion');
@@ -383,6 +383,7 @@ const UI = (() => {
         if (st) ava.setAttribute('style', st);
         else if (++petImgTries > 40) ava.style.backgroundImage = 'none';   // 10 giây vẫn không có thì thôi
       }
+      if (ava) { const down = !!pet.dead || pet.hp <= 0; ava.style.opacity = down ? '0.35' : ''; ava.style.filter = down ? 'grayscale(1)' : ''; }
       const stats = statsOf(id);
       for (const [key, value, max] of [['hp', pet.hp, stats.maxHp], ['mp', pet.mp, stats.maxMp], ['sta', pet.sta, stats.maxSta]]) {
         const bar = $(`pet-${key}-${id}`), label = $(`pet-${key}-t-${id}`);

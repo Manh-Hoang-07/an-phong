@@ -1,5 +1,5 @@
 'use strict';
-/* UI · Thú triệu hồi của Triệu Hồi Sư (linh thú): cấp riêng, kỹ năng mở theo cấp, trang bị thú. */
+/* UI · Linh thú của Triệu Hồi Sư: cấp riêng, kỹ năng mở theo cấp, trang bị thú. */
 (() => {
   const { G, esc } = UI._;
 
@@ -36,8 +36,8 @@
     const head = `<div class="pet-head">
       <div class="pet-head-ic">🐾</div>
       <div class="pet-head-txt">
-        <b>Linh thú triệu hồi</b>
-        <small>Mở bằng kỹ năng Triệu Hồi Linh Thú · Mỗi lần gọi 1 con do bạn chọn · Lên cấp khi đánh quái (tối đa bằng cấp của bạn)</small>
+        <b>Linh thú</b>
+        <small>Mở bằng kỹ năng Triệu Hồi Linh Thú · Mỗi lần gọi 1 con do bạn chọn · Lên cấp khi đánh quái (tối đa bằng cấp của bạn) · Đỡ thay chủ một phần sát thương · Gục thì trả MP gọi lại</small>
       </div>
       <div class="pet-head-count"><b>${p.summons?.enabled ? esc(G.SUMMONS[choice].name) : '—'}</b><small>${p.summons?.enabled ? 'đang gọi' : 'chưa gọi'}</small></div>
     </div>`;
@@ -51,6 +51,8 @@
       const capped = lv >= (p.level || 1);
       const expLine = capped ? 'đã chạm cấp chủ' : `Kinh nghiệm ${Math.round(u.exp || 0)}/${G.summonExpToNext(lv)}`;
       const st = states[id] || {};
+      const down = G.summonDown(p, id);
+      const recallBtn = on && down ? `<button class="btn small primary" data-act="summon_recall">↻ Gọi lại · ${G.summonRecallCost(p, id, App.stats?.costMul || 1)} MP</button>` : '';
       const skills = (G.SUMMON_SKILLS[id] || []).map(sk => sk.lv <= lv
         ? `<span class="okc" title="${esc(sk.desc)}">${sk.icon} ${esc(sk.name)}</span>`
         : `<span class="muted" title="${esc(sk.desc)}">🔒 ${esc(sk.name)} (cấp ${sk.lv})</span>`).join(' · ');
@@ -63,12 +65,12 @@
         <div class="pet-card-top">
           <div class="pet-ava">${m.icon}</div>
           <div class="pet-id">
-            <b>${esc(m.name)} <span class="pet-lv">Cấp ${lv}</span>${on ? ' <span class="okc">· đang theo chủ</span>' : ''}</b>
+            <b>${esc(m.name)} <span class="pet-lv">Cấp ${lv}</span>${down ? ' <span class="muted">· 💀 đã gục</span>' : on ? ' <span class="okc">· đang theo chủ</span>' : ''}</b>
             <small>${esc(m.desc)}</small>
-            <div class="pet-stats"><span>${statLine(ss)}</span></div>
+            <div class="pet-stats"><span>${statLine(ss)} · Đỡ thay ${Math.round(m.guard * 100)}%</span></div>
             <small class="muted">${expLine}</small>
           </div>
-          <div class="pet-card-act">${pickBtn}</div>
+          <div class="pet-card-act">${recallBtn}${pickBtn}</div>
         </div>
         ${live}
         <div class="pet-skills-line"><b>Kỹ năng:</b> ${skills}</div>
@@ -76,7 +78,7 @@
       </div>`;
     }).join('');
 
-    return ['Thú triệu hồi', `<div class="pet-wrap">${head}<div class="pet-list">${cards}</div></div>`];
+    return ['Linh thú', `<div class="pet-wrap">${head}<div class="pet-list">${cards}</div></div>`];
   }
 
   Object.assign(UI._, { petGearHtml, petStatLine: statLine });

@@ -59,7 +59,7 @@ function applyRewards(p, plan, ev, src) {
     p.mounts.skills[id] = p.mounts.skill || 'bite';
     p.mounts.active = p.mounts.summoned[0] || null;
     ev.push({ t: 'mount_new', id });
-    ev.push({ t: 'msg', text: `[Hệ thống] Nhận thú triệu hồi: ${G.MOUNTS[id].icon} ${G.MOUNTS[id].name}! Mở Menu → Thú đồng hành để gọi thú.`, color: '#ffc94a' });
+    ev.push({ t: 'msg', text: `[Hệ thống] Nhận thú đồng hành: ${G.MOUNTS[id].icon} ${G.MOUNTS[id].name}! Mở Menu → Thú đồng hành để gọi thú.`, color: '#ffc94a' });
   }
 }
 

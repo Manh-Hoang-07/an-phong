@@ -93,6 +93,11 @@
       for (const k in pk.mul || {}) perkMul[k] *= pk.mul[k];
       for (const k in pk.add || {}) perkAdd[k] += pk.add[k];
     }
+    // Nội tại thú đồng hành đang theo (đi qua cùng trần như các nguồn khác)
+    const pet = G.mountPassive(player);
+    perkAdd.goldfind += pet.goldfind || 0; perkAdd.boss += pet.boss || 0; perkAdd.speed += pet.speed || 0;
+    perkAdd.lifestealAdd += pet.lifesteal || 0;
+    if (pet.def) perkMul.def *= 1 + pet.def;
     // Sức mạnh kỹ năng theo Tinh thần: có trần ×2 (SPI/(SPI+150)), không tăng vô hạn như trước. Chỉ nhân vào sát thương kỹ năng (không nhân hồi máu / buff).
     let skillMul = 1 + p.spi / (p.spi + 150);
     // Kỳ Nguyên Tụ Linh: cộng thẳng % sát thương kỹ năng, ngoài điểm Tinh thần

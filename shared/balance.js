@@ -146,6 +146,24 @@
   const PET_FRAC = { hp: 0.40, atk: 0.35, def: 0.50 };
   const COMPANION_FRAC = 0.7;      // thú đồng hành (mã quà) yếu hơn linh thú của Triệu Hồi Sư
   const SHADOW_FRAC = { atk: 0.38, hp: 0.15, def: 0.06, mp: 0.15, sta: 0.15 };
+  // Giá của bóng ma, tính theo MP chuẩn cùng CẤP BÓNG: summon = trả một lần khi gọi / gọi lại; upkeep = mỗi giây khi đang gọi.
+  // Bóng tinh anh tốn gấp `elite` lần.
+  const SHADOW_COST = { summon: 0.04, upkeep: 0.0015, elite: 1.5 };
+  // Quái phản đòn bóng ma: mỗi `every` ms đánh `targets` bóng (thủ lĩnh / trùm: `bossTargets`), sát thương = ATK quái × `mul`.
+  // Bóng tự hồi `regen` máu tối đa mỗi giây sau `calm` ms không bị đánh.
+  const SHADOW_HIT = { every: 1600, mul: 0.25, targets: 1, bossTargets: 2, regen: 0.03, calm: 3000 };
+
+  // Linh thú của Triệu Hồi Sư:
+  //   SUMMON_COMBAT_REGEN: tỉ lệ MP / thể lực tối đa hồi mỗi giây khi ĐANG đánh (ngoài giao chiến hồi như cũ, không thấp hơn mức này).
+  //   SUMMON_HIT: quái đang bị linh thú đánh phản đòn mỗi `every` ms, sát thương = ATK quái × `mul`.
+  //   SUMMON_RECALL: phí gọi lại linh thú đã gục = MP chuẩn cùng cấp linh thú × `mp`, tối thiểu `min`.
+  const SUMMON_COMBAT_REGEN = { mp: 0.011, sta: 0.018 };
+  const SUMMON_HIT = { every: 1600, mul: 0.15 };
+  const SUMMON_RECALL = { mp: 0.1, min: 40 };
+  // Thú đồng hành: bị phản đòn như linh thú (SUMMON_HIT); phí gọi lại = phí linh thú × PET_RECALL (tính theo cấp chủ).
+  // PET_COMBAT_REGEN: tỉ lệ MP / thể lực tối đa của thú hồi mỗi giây khi đang đánh.
+  const PET_RECALL = 0.5;
+  const PET_COMBAT_REGEN = { mp: 0.025, sta: 0.035 };
 
   // ------------------------------------------------------------ Vàng, giá, đá cường hóa
   // Vàng rơi mỗi quái thường theo cấp: một đường cong liên tục (không có bước nhảy giữa các chương)
@@ -190,6 +208,6 @@
 
   Object.assign(G, { POTION_TIER, potionStats, QUEST_GOLD_KILLS, DAILY_GOLD_KILLS, WEEKLY_GOLD_KILLS, questGold, resetPointsCost, teleportCost, REF, ref, KNOB, knob, GRADE, FINAL, EXP_POW, COMPANION_EXP, monBase, BASE_FRAC, classBase, POINT,
     GEAR_FRAC, GEAR_SHARE, WEAPON_TYPE, GEAR_CRIT_MUL, gearStatsFor, UPGRADE_SETS, UPGRADE_STEPS, setStep, upgradePerPlus, upgradeMul, typicalMul, gearBudget,
-    GOLD, goldPerKill, GRADE_GOLD, GEAR_PRICE_KILLS, gearPrice, UPGRADE_KILLS, UPGRADE_FAIL_FACTOR, upgradeGold, STONE_VALUE, stoneMul, STONE_DROP, stoneTierOf, stoneShopPrice, setIndexOf, PET_FRAC, COMPANION_FRAC, SHADOW_FRAC });
+    GOLD, goldPerKill, GRADE_GOLD, GEAR_PRICE_KILLS, gearPrice, UPGRADE_KILLS, UPGRADE_FAIL_FACTOR, upgradeGold, STONE_VALUE, stoneMul, STONE_DROP, stoneTierOf, stoneShopPrice, setIndexOf, PET_FRAC, COMPANION_FRAC, SHADOW_FRAC, SHADOW_COST, SHADOW_HIT, SUMMON_COMBAT_REGEN, SUMMON_HIT, SUMMON_RECALL, PET_RECALL, PET_COMBAT_REGEN });
   if (typeof module === 'object' && module.exports) module.exports = G;
 })(typeof self !== 'undefined' ? self : this);

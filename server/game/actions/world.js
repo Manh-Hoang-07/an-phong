@@ -137,7 +137,7 @@ const actions = {
     p.exp = Math.max(0, p.exp - lose);
     p.formActive = false;
     // Hồi sinh: bóng ma cũng được giải trừ
-    if (p.shadows) p.shadows.enabled = false;
+    G.shadowDismiss(p);
     const st = G.calcStats(p, { form: false });
     p.hp = Math.round(st.maxHp * 0.5);
     p.mp = Math.round(st.maxMp * 0.5);

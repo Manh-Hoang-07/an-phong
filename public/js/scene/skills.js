@@ -404,16 +404,22 @@ WorldScene.mix(class WorldSkills {
     Sound.play(sk.ult ? 'ult' : sk.type === 'heal' ? 'heal' : 'skill');
 
     switch (sk.type) {
-      case 'summon':
-        Net.action('summon_toggle').then(() => { if (this.sys.isActive()) this.buildSummons(); });
-        this.floatText(pl.x, pl.y - 52, App.player.summons?.enabled ? 'Thu hồi' : 'Triệu hồi', '#8be9ff', 14);
+      case 'summon': {
+        // Đang gọi mà linh thú gục: gọi lại; không thì bật / thu hồi
+        const on = !!App.player.summons?.enabled, recall = on && GameData.summonDown(App.player, GameData.summonChoice(App.player));
+        Net.action(recall ? 'summon_recall' : 'summon_toggle').then(() => { if (this.sys.isActive()) this.buildSummons(); });
+        this.floatText(pl.x, pl.y - 52, recall ? 'Gọi lại' : on ? 'Thu hồi' : 'Triệu hồi', '#8be9ff', 14);
         this.sfx?.('summon', id, sk);
         break;
-      case 'shadow_toggle':
-        Net.action('shadow_toggle').then(() => { if (this.sys.isActive()) this.buildShadows(); });
-        this.floatText(pl.x, pl.y - 52, App.player.shadows?.enabled ? 'Giải trừ' : 'Triệu hồi', '#c6a7ff', 14);
+      }
+      case 'shadow_toggle': {
+        // Đang gọi mà có bóng gục: gọi lại; không thì bật / giải trừ đội hình
+        const on = !!App.player.shadows?.enabled, recall = on && GameData.shadowTeam(App.player).some(s => s.dead);
+        Net.action(recall ? 'shadow_recall' : 'shadow_toggle').then(() => { if (this.sys.isActive()) this.buildShadows(); });
+        this.floatText(pl.x, pl.y - 52, recall ? 'Gọi lại' : on ? 'Giải trừ' : 'Triệu hồi', '#c6a7ff', 14);
         this.sfx?.('summon', id, sk);
         break;
+      }
       case 'shadow_command': {
         const target = this.monsters.filter(m => m.alive && m.sprite?.body?.enable && !m.def.passive && Math.abs(m.sprite.x - pl.x) < 500 && Math.abs(m.sprite.y - pl.y) < 200)
           .sort((a, b) => Math.abs(a.sprite.x - pl.x) - Math.abs(b.sprite.x - pl.x))[0];

@@ -308,11 +308,11 @@ function hurt(conn, cs, mob, atk, opts, now, world) {
   }
   // Bùa Hộ Mệnh đang hiệu lực: mọi đòn không trừ máu
   if (now < cs.lastStandUntil) { cs.invulnUntil = now + 400; notify('laststand'); return true; }
+  if (X && X.assist) dmg -= X.assist.guard(conn, dmg, now);   // linh thú / thú đồng hành đỡ thay một phần
   cs.hp -= dmg;
   cs.lastHurt = now;
   cs.invulnUntil = now + 700;
   if (mob) durability.addArmorWear(conn, mob.def, now);
-  if (X && X.assist) X.assist.shareDamage(conn, dmg, now);
   if (o.slowMs) { cs.slowUntil = Math.max(cs.slowUntil, now + o.slowMs); send(conn, { t: 'pslow', ms: o.slowMs }); }
   // Bùa Hộ Mệnh: máu cạn thì giữ 1 máu `dur` giây, hồi sau `cd` giây
   const us = fx.undying;

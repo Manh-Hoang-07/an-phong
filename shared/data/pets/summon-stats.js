@@ -39,5 +39,14 @@
     return SUMMONS[c] ? c : Object.keys(SUMMONS)[0];
   }
 
-  Object.assign(G, { summonLevelStats, summonUnitLv, summonUnitStats, summonSkillsUnlocked, summonStats, summonExpToNext, shadowExpToNext, summonCount, summonChoice });
+  // Linh thú đã gục (nằm đó tới khi chủ trả MP gọi lại)
+  function summonDown(player, id) {
+    const st = player.summons && player.summons.states && player.summons.states[id];
+    return !!st && (!!st.dead || (Number.isFinite(st.hp) && st.hp <= 0));
+  }
+  function summonRecallCost(player, id, costMul) {
+    return Math.max(G.SUMMON_RECALL.min, Math.round(G.ref('mp', summonUnitLv(player, id)) * G.SUMMON_RECALL.mp * (costMul || 1)));
+  }
+
+  Object.assign(G, { summonDown, summonRecallCost, summonLevelStats, summonUnitLv, summonUnitStats, summonSkillsUnlocked, summonStats, summonExpToNext, shadowExpToNext, summonCount, summonChoice });
 })(typeof module === 'object' && module.exports ? require('../../core') : self.GameData);

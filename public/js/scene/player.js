@@ -431,17 +431,9 @@ WorldScene.mix(class WorldPlayer {
   }
   updateSummon(id, c, index, time, delta, ss, state) {
     const def = GameData.SUMMONS[id], sprite = c.sprite;
-    if (state.hp <= 0) {
-      if (!c.deadUntil) {
-        c.deadUntil = time + 15000;
-        sprite.setVisible(false);
-        UI.log(`${def.name} đã gục, sẽ hồi sinh sau 15 giây.`, '#ffb74d');
-      }
-      if (time >= c.deadUntil) {
-        c.deadUntil = 0; state.hp = Math.max(1, Math.round(ss.maxHp * 0.5)); state.mp = ss.maxMp; state.sta = ss.maxSta;
-        sprite.setVisible(true);
-      } else return;
-    }
+    // Gục: ẩn đi tới khi chủ trả MP gọi lại (server giữ trạng thái)
+    if (state.dead || state.hp <= 0) { sprite.setVisible(false); return; }
+    sprite.setVisible(true);
     const regen = delta / 1000;
     if (time - c.lastCombat >= 3000) {
       state.hp = Math.min(ss.maxHp, state.hp + ss.maxHp * 0.018 * regen);
@@ -517,7 +509,7 @@ WorldScene.mix(class WorldPlayer {
   buildShadows() {
     if (!this.shadowSprites) this.shadowSprites = {};
     const data = App.player.shadows || { roster: [], active: [], enabled: false };
-    const ids = data.enabled ? data.active.slice(0, data.roster.length ? GameData.SHADOW_PARTY : 0) : [];
+    const ids = data.enabled ? GameData.shadowTeam(App.player).filter(s => !s.dead).map(s => s.uid) : [];
     const wanted = new Set(ids.map(uid => String(uid)));
     // Đường nhanh: đúng những bóng đang có, đều là sprite thật (không còn hình tạm) và còn sống
     const haveKeys = Object.keys(this.shadowSprites);
@@ -566,7 +558,7 @@ WorldScene.mix(class WorldPlayer {
   }
   shadowUpdate(time, delta) {
     this.buildShadows();
-    const data = App.player.shadows || {}, ids = data.enabled ? (data.active || []).slice(0, GameData.SHADOW_PARTY) : [];
+    const data = App.player.shadows || {}, ids = data.enabled ? GameData.shadowTeam(App.player).filter(s => !s.dead).map(s => s.uid) : [];
     if (!ids.length) return;
     const pl = this.player;
     this.shadowTarget = this.focusMob(time);
@@ -608,17 +600,9 @@ WorldScene.mix(class WorldPlayer {
   }
   updateCompanion(id, c, index, time, delta, ps, state) {
     const def = this.companionDef(id), sprite = c.sprite;
-    if (state.hp <= 0) {
-      if (!c.deadUntil) {
-        c.deadUntil = time + 15000;
-        sprite.setVisible(false);
-        UI.log(`${def.name} đã gục, sẽ hồi sinh sau 15 giây.`, '#ffb74d');
-      }
-      if (time >= c.deadUntil) {
-        c.deadUntil = 0; state.hp = Math.max(1, Math.round(ps.maxHp * 0.5)); state.mp = ps.maxMp; state.sta = ps.maxSta;
-        sprite.setVisible(true);
-      } else { if (c.shadow) c.shadow.setVisible(false); return; }
-    }
+    // Gục: ẩn đi tới khi chủ trả MP gọi lại (server giữ trạng thái)
+    if (state.dead || state.hp <= 0) { sprite.setVisible(false); if (c.shadow) c.shadow.setVisible(false); return; }
+    sprite.setVisible(true);
     const regen = delta / 1000;
     if (time - c.lastCombat >= 3000) {
       state.hp = Math.min(ps.maxHp, state.hp + ps.maxHp * 0.018 * regen);

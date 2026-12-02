@@ -56,5 +56,24 @@
     return G.SUMMONS[petId] ? G.summonUnitLv(player, petId) : Math.max(1, player.level || 1);
   }
 
-  Object.assign(G, { petGearBonusOf, petGearOf, applyPetGear, companionStats, petLevelFor });
+  // Thú đồng hành đã gục (nằm đó tới khi chủ trả MP gọi lại)
+  function mountDown(player, id) {
+    const st = player.pets && player.pets[id];
+    return !!st && (!!st.dead || (Number.isFinite(st.hp) && st.hp <= 0));
+  }
+  function mountRecallCost(player, costMul) {
+    const lv = Math.max(1, player.level || 1);
+    return Math.round(Math.max(G.SUMMON_RECALL.min, G.ref('mp', lv) * G.SUMMON_RECALL.mp * (costMul || 1)) * G.PET_RECALL);
+  }
+  // Thú đang theo (mỗi lần 1 con) và nội tại của nó; thú gục thì không có nội tại
+  function activeMount(player) {
+    const id = player.mounts && Array.isArray(player.mounts.summoned) && player.mounts.summoned[0];
+    return id && G.MOUNTS[id] ? id : null;
+  }
+  function mountPassive(player) {
+    const id = activeMount(player);
+    return id && !mountDown(player, id) ? G.MOUNTS[id].passive || {} : {};
+  }
+
+  Object.assign(G, { mountDown, mountRecallCost, activeMount, mountPassive, petGearBonusOf, petGearOf, applyPetGear, companionStats, petLevelFor });
 })(typeof module === 'object' && module.exports ? require('../../core') : self.GameData);

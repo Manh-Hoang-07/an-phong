@@ -281,11 +281,13 @@ console.log('\n9. Thú / linh thú / bóng ma tự đánh trên server');
   const perHit = sh.atk * 0.82 * (1 - G.defReduce(mob.def.def, mob.def.level));
   const shadowHits = aact.filter((o) => o.k === 'shadow').length;
   ok(shadowHits >= 2 && shadowHits <= 2 * 4, `bóng đánh đúng nhịp 1,25 giây (${shadowHits} đòn / 4 giây / 2 bóng, ~${Math.round(perHit)} mỗi đòn)`);
-  // Thú gánh 18% sát thương chủ nhận
+  // Thú đồng hành đỡ thay một phần sát thương của chủ
   cache.peekPlayer = () => p2;
+  p2.pets.soi_xam = { hp: G.companionStats(p2, 'soi_xam').maxHp, mp: 60, sta: 100 };
   const petHp0 = p2.pets.soi_xam.hp;
-  assist.shareDamage(conn2, 1000, now);
-  ok(p2.pets.soi_xam.hp < petHp0, 'thú đồng hành gánh một phần sát thương của chủ', `${petHp0} → ${p2.pets.soi_xam.hp}`);
+  const taken = assist.guard(conn2, 1000, now);
+  ok(taken === Math.round(1000 * G.MOUNTS.soi_xam.guard) && p2.pets.soi_xam.hp === petHp0 - taken, 'thú đồng hành đỡ thay một phần sát thương của chủ', `${taken}, ${petHp0} → ${p2.pets.soi_xam.hp}`);
+  assist.sendState(conn2, cs2, p2, now, true);
   const st2 = last('ast');
   ok(!!st2 && st2.pets && st2.pets.soi_xam, 'client nhận trạng thái thú (ast) để hiện thanh máu');
 }

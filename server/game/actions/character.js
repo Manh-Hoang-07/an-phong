@@ -10,6 +10,15 @@ const { questActive, onCurrentMapNpc } = require('../core/quests');
 
 const redeemTries = new Map();
 
+// Trừ MP gọi các bóng ma; không đủ thì báo lỗi (không gọi con nào)
+function spendShadowMp(p, souls) {
+  const costMul = G.calcStats(p, { form: !!p.formActive }).costMul || 1;
+  const cost = souls.reduce((n, soul) => n + G.shadowSummonCost(soul, costMul), 0);
+  if ((p.mp || 0) < cost) fail(`Không đủ MP để gọi bóng (cần ${cost} MP).`);
+  p.mp -= cost;
+  return cost;
+}
+
 const actions = {
   choose_school(p, a, ev) {
     if (p.school) fail('Bạn đã thức tỉnh class rồi.');
@@ -101,7 +110,7 @@ const actions = {
   // Bật / thu hồi một thú đồng hành (giữ tên hành động để tương thích client cũ)
   mount_set(p, a) {
     const id = a.id;
-    if (!G.MOUNTS[id]) fail('Không có thú triệu hồi này.');
+    if (!G.MOUNTS[id]) fail('Không có thú đồng hành này.');
     if (!p.mounts.owned.includes(id)) fail('Bạn chưa có thú này. Nhận qua mã quà tặng ở Lữ khách bí ẩn.');
     if (p.level < (G.MOUNTS[id].level || 1)) fail(`Cần đạt cấp ${G.MOUNTS[id].level} để triệu hồi ${G.MOUNTS[id].name}.`);
     if (p.mounts.summoned.includes(id)) p.mounts.summoned = p.mounts.summoned.filter(petId => petId !== id);
@@ -109,10 +118,23 @@ const actions = {
       const summonCost = 10;
       if (p.mp < summonCost) fail(`Không đủ MP để triệu hồi (cần ${summonCost} MP).`);
       p.mp -= summonCost;
-      p.mounts.summoned.push(id);
+      p.mounts.summoned = [id];   // mỗi lần chỉ 1 thú đồng hành: con cũ tự về
     }
     p.mounts.active = p.mounts.summoned[0] || null;
     if (p.mounts.active) p.pet = p.pets[p.mounts.active];
+  },
+
+  // Gọi lại thú đồng hành đã gục: trả MP, thú đứng dậy đầy máu / MP / thể lực
+  mount_recall(p, a, ev) {
+    const id = G.activeMount(p);
+    if (!id) fail('Bạn chưa triệu hồi thú đồng hành.');
+    if (!G.mountDown(p, id)) fail('Thú chưa gục.');
+    const cost = G.mountRecallCost(p, G.calcStats(p, { form: !!p.formActive }).costMul || 1);
+    if ((p.mp || 0) < cost) fail(`Không đủ MP để gọi lại (cần ${cost} MP).`);
+    p.mp -= cost;
+    const st = G.companionStats(p, id);
+    p.pets[id] = { hp: st.maxHp, mp: st.maxMp, sta: st.maxSta };
+    ev.push({ t: 'msg', text: `Đã gọi lại ${G.MOUNTS[id].name} (−${cost} MP).`, color: '#8be9ff' });
   },
 
   pet_skill_set(p, a) {
@@ -131,7 +153,22 @@ const actions = {
     p.summons.units = p.summons.units || {};
     p.summons.enabled = !p.summons.enabled;
     const cid = G.summonChoice(p), clv = G.summonUnitLv(p, cid);
-    ev.push({ t: 'msg', text: p.summons.enabled ? `Đã gọi ${G.SUMMONS[cid].name} (cấp ${clv}).` : 'Đã thu hồi linh thú.', color: '#8be9ff' });
+    const down = p.summons.enabled && G.summonDown(p, cid);
+    ev.push({ t: 'msg', text: down ? `${G.SUMMONS[cid].name} đang gục, hãy trả MP gọi lại.` : p.summons.enabled ? `Đã gọi ${G.SUMMONS[cid].name} (cấp ${clv}).` : 'Đã thu hồi linh thú.', color: '#8be9ff' });
+  },
+
+  // Gọi lại linh thú đang chọn đã gục: trả MP, linh thú đứng dậy đầy máu / MP / thể lực
+  summon_recall(p, a, ev) {
+    if (!G.skillLevel(p, 'th5')) fail('Hãy học kỹ năng "Triệu Hồi Linh Thú" trước.');
+    if (!p.summons?.enabled) fail('Bạn chưa gọi linh thú.');
+    const id = G.summonChoice(p);
+    if (!G.summonDown(p, id)) fail('Linh thú chưa gục.');
+    const cost = G.summonRecallCost(p, id, G.calcStats(p, { form: !!p.formActive }).costMul || 1);
+    if ((p.mp || 0) < cost) fail(`Không đủ MP để gọi lại (cần ${cost} MP).`);
+    p.mp -= cost;
+    const st = G.summonUnitStats(p, id);
+    p.summons.states[id] = { hp: st.maxHp, mp: st.maxMp, sta: st.maxSta };
+    ev.push({ t: 'msg', text: `Đã gọi lại ${G.SUMMONS[id].name} (−${cost} MP).`, color: '#8be9ff' });
   },
 
   // Chọn linh thú sẽ gọi ra (mỗi lần chỉ 1 con); đang gọi thì đổi con ngay
@@ -149,13 +186,35 @@ const actions = {
     if (p.school !== 'tu_linh_thuat_su') fail('Chỉ Tử Linh Thuật Sư mới điều khiển được bóng ma.');
     p.shadows = p.shadows || { roster: [], active: [], enabled: false, nextId: 1 };
     if (!p.shadows.enabled) {
-      p.shadows.enabled = true;
       if (!p.shadows.active.length) p.shadows.active = p.shadows.roster.slice(0, G.SHADOW_PARTY).map(x => x.uid);
-      ev.push({ t: 'msg', text: p.shadows.active.length ? `Đã gọi ${p.shadows.active.length} bóng ma.` : 'Chưa có bóng ma trong đội hình.', color: '#c6a7ff' });
+      const team = G.shadowTeam(p);
+      if (!team.length) fail('Chưa có bóng ma trong đội hình.');
+      const cost = spendShadowMp(p, team);
+      for (const soul of team) G.shadowRevive(soul);
+      p.shadows.enabled = true;
+      ev.push({ t: 'msg', text: `Đã gọi ${team.length} bóng ma (−${cost} MP).`, color: '#c6a7ff' });
     } else {
-      p.shadows.enabled = false;
+      G.shadowDismiss(p);
       ev.push({ t: 'msg', text: 'Đã giải trừ bóng ma. Bộ sưu tập vẫn được lưu.', color: '#c6a7ff' });
     }
+  },
+
+  // Gọi lại các bóng đã gục: trả giá gọi cho từng bóng, đủ MP tới đâu gọi tới đó
+  shadow_recall(p, a, ev) {
+    if (p.school !== 'tu_linh_thuat_su') fail('Chỉ Tử Linh Thuật Sư mới điều khiển được bóng ma.');
+    if (!p.shadows?.enabled) fail('Đội hình đang giải trừ.');
+    const down = G.shadowTeam(p).filter(s => s.dead);
+    if (!down.length) fail('Không có bóng nào cần gọi lại.');
+    const costMul = G.calcStats(p, { form: !!p.formActive }).costMul || 1;
+    let spent = 0, n = 0;
+    for (const soul of down) {
+      const cost = G.shadowSummonCost(soul, costMul);
+      if ((p.mp || 0) < cost) continue;
+      p.mp -= cost; spent += cost; n++;
+      G.shadowRevive(soul);
+    }
+    if (!n) fail(`Không đủ MP để gọi lại (cần ít nhất ${Math.min(...down.map(s => G.shadowSummonCost(s, costMul)))} MP).`);
+    ev.push({ t: 'msg', text: `Đã gọi lại ${n}/${down.length} bóng ma (−${spent} MP).`, color: '#c6a7ff' });
   },
 
   shadow_party(p, a, ev) {
@@ -164,12 +223,15 @@ const actions = {
     const soul = p.shadows?.roster?.find(x => x.uid === uid);
     if (!soul) fail('Không tìm thấy bóng ma này.');
     const i = p.shadows.active.indexOf(uid);
+    let cost = 0;
     if (i >= 0) p.shadows.active.splice(i, 1);
     else {
       if (p.shadows.active.length >= G.SHADOW_PARTY) fail(`Đội đã đủ ${G.SHADOW_PARTY} bóng. Hãy bỏ chọn một bóng trước.`);
+      if (p.shadows.enabled) cost = spendShadowMp(p, [soul]);   // đang gọi đội hình: thêm bóng là gọi nó ra ngay
       p.shadows.active.push(uid);
     }
-    ev.push({ t: 'msg', text: i >= 0 ? 'Đã đưa bóng ma về bộ sưu tập.' : 'Đã thêm bóng ma vào đội hình.', color: '#c6a7ff' });
+    G.shadowRevive(soul);
+    ev.push({ t: 'msg', text: i >= 0 ? 'Đã đưa bóng ma về bộ sưu tập.' : `Đã thêm bóng ma vào đội hình${cost ? ` (−${cost} MP)` : ''}.`, color: '#c6a7ff' });
   },
 
   shadow_release(p, a, ev) {

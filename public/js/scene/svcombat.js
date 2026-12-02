@@ -6,11 +6,12 @@
  *   php   mình bị đánh (sát thương, né, khiên...)  pdie  mình đã gục
  *   pheal hồi máu / năng lượng                     cast_no  server từ chối lần dùng chiêu
  *   ast   trạng thái thú / linh thú                aact  một thú / bóng vừa đánh (chỉ để vẽ)
+ *   shoff cạn MP, bóng ma tan
  *   pslow bị làm chậm                              bsh / bsx  đạn của trùm xuất hiện / biến mất
  *   form_end  biến hình tự kết thúc
  * Khi không nối được máy chủ (chế độ chơi riêng lẻ) mọi luật cũ ở combat.js / player.js vẫn chạy như trước.
  */
-const SV_MSGS = new Set(['ps', 'pb', 'php', 'pdie', 'pheal', 'cast_ok', 'cast_no', 'ast', 'aact', 'pslow', 'bsh', 'bsx', 'bfx', 'form_end']);
+const SV_MSGS = new Set(['ps', 'pb', 'php', 'pdie', 'pheal', 'cast_ok', 'cast_no', 'ast', 'aact', 'pslow', 'bsh', 'bsx', 'bfx', 'form_end', 'shoff']);
 
 WorldScene.mix(class WorldSvCombat {
   // Server là nguồn sự thật của chiến đấu: quái do server quản lý VÀ server báo `combat: 2` khi chào
@@ -51,10 +52,28 @@ WorldScene.mix(class WorldSvCombat {
       case 'ast': {
         // Máu / MP / thể lực của thú và linh thú do server giữ: ghi đè trạng thái cục bộ để thanh hiện đúng
         const p = App.player;
-        if (m.pets) { p.pets = p.pets || {}; for (const id in m.pets) p.pets[id] = Object.assign(p.pets[id] || {}, m.pets[id]); }
+        if (m.pets) {
+          p.pets = p.pets || {};
+          let flip = false;   // thú gục / đứng dậy thì nội tại đổi: tính lại chỉ số
+          for (const id in m.pets) {
+            const was = GameData.mountDown(p, id);
+            p.pets[id] = Object.assign(p.pets[id] || {}, m.pets[id]);
+            if (was !== GameData.mountDown(p, id)) flip = true;
+          }
+          if (flip) { App.recalcStats(); UI.refresh(); }
+        }
         if (m.sum && p.summons) { p.summons.states = p.summons.states || {}; for (const id in m.sum) p.summons.states[id] = Object.assign(p.summons.states[id] || {}, m.sum[id]); }
+        if (m.sh && p.shadows) {
+          for (const soul of p.shadows.roster || []) {
+            const s = m.sh[soul.uid];
+            if (!s) continue;
+            if (s[0] < 0) delete soul.hp; else soul.hp = s[0];
+            if (s[1]) soul.dead = true; else delete soul.dead;
+          }
+        }
         break;
       }
+      case 'shoff': GameData.shadowDismiss(App.player); break;
       case 'pslow':
         this.playerSlowUntil = Math.max(this.playerSlowUntil || 0, now + (m.ms || 0));
         if (this.player) this.floatText(this.player.x, this.player.y - 40, 'Chậm!', '#8fe0ff', 14);
