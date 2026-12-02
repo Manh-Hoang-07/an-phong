@@ -91,7 +91,7 @@
     const main = {}, aff = {}, all = {};
     if (!def || !def.stats) return { main, aff, all };
     // Đồ nhiễm: chỉ số chính mạnh hơn đồ thường cùng cấp — đó là lý do người ta vẫn mặc nó
-    const nhiemMul = inst.nhiem > 0 ? NHIEM_STAT_MUL : 1;
+    const nhiemMul = nhiemStatMul(inst.nhiem);
     const mul = (inst.roll || 1) * QUALITY_MUL[inst.q || 1] * G.upgradeMul(def.level || 1, inst.plus || 0) * nhiemMul;
     for (const k in def.stats) {
       // Chí mạng trên đồ là số cố định: không nhân theo độ ngẫu nhiên, phẩm chất hay cấp cường hóa (để không chạm trần 60% quá sớm)
@@ -155,14 +155,14 @@
   // Đồ rơi ở cổng đỏ (theme 'redgate') có thể dính Nhiễm đỏ — đúng thứ đã xuất hiện trong cốt truyện
   // từ chương 1 (Cổng đỏ chưa phân hạng) tới chương 5 (Cổng Vĩnh Hằng).
   //
-  // Món nhiễm: chỉ số mạnh hơn đồ thường cùng cấp (NHIEM_STAT_MUL), nhưng khi ĐANG MẶC thì
-  //   - máu tối đa bị trừ theo bậc nhiễm (NHIEM_HP_PENALTY)
+  // Món nhiễm: chỉ số mạnh hơn đồ thường cùng cấp, bậc càng cao càng mạnh (NHIEM_STAT_MULS), nhưng khi ĐANG MẶC thì
+  //   - máu tối đa bị trừ theo TỔNG bậc nhiễm (NHIEM_HP_PENALTY), không giới hạn mức trừ
   //   - không hồi máu ngoài giao chiến (regen tự nhiên bị chặn)
   // Đó là một câu hỏi thật mỗi lần nhặt đồ: ăn chỉ số, hay giữ máu hồi?
   //
   // Gột bằng Thuốc chữa nhiễm đỏ (thuoc_nhiem_do, đã có sẵn từ trước) ở Dược sư:
   // uống thuốc khi ĐANG MẶC món nhiễm sẽ gột sạch vết nhiễm của món đó, giữ nguyên chỉ số đã roll.
-  const NHIEM_STAT_MUL = 1.18;      // đồ nhiễm mạnh hơn 18% chỉ số chính
+  const NHIEM_STAT_MULS = [1, 1.18, 1.24, 1.3];   // hệ số chỉ số chính theo bậc 0..3
   const NHIEM_HP_PENALTY = 0.06;    // mỗi bậc nhiễm trừ 6% máu tối đa
   const NHIEM_MAX = 3;              // bậc nhiễm tối đa
   const NHIEM_CHANCE = 0.35;        // tỉ lệ đồ rơi ở cổng đỏ bị nhiễm
@@ -201,8 +201,10 @@
     return n;
   }
 
-  // Hệ số máu do nhiễm: 1 - 6% mỗi bậc, sàn 0.7 (không bao giờ mất quá 30% máu)
-  const nhiemHpMul = (load) => Math.max(0.7, 1 - NHIEM_HP_PENALTY * (load || 0));
+  // Hệ số máu do nhiễm: trừ 6% mỗi bậc theo tổng, không có trần (calcStats vẫn giữ ít nhất 1 máu)
+  const nhiemHpMul = (load) => Math.max(0, 1 - NHIEM_HP_PENALTY * (load || 0));
+  // Hệ số chỉ số chính của một món theo bậc nhiễm của nó
+  function nhiemStatMul(tier) { return NHIEM_STAT_MULS[Math.max(0, Math.min(NHIEM_MAX, Math.floor(tier || 0)))]; }
 
   // Gột sạch vết nhiễm của một món (giữ nguyên chỉ số đã roll)
   function cleanseNhiem(inst) {
@@ -214,7 +216,7 @@
   // Mô tả ngắn để hiện trong bảng chi tiết
   function nhiemText(tier) {
     const t = Math.max(1, Math.min(NHIEM_MAX, tier || 1));
-    return `Nhiễm đỏ bậc ${t}: +${Math.round((NHIEM_STAT_MUL - 1) * 100)}% chỉ số, −${Math.round(NHIEM_HP_PENALTY * t * 100)}% máu tối đa, không hồi máu ngoài giao chiến`;
+    return `Nhiễm đỏ bậc ${t}: +${Math.round((nhiemStatMul(t) - 1) * 100)}% chỉ số, −${Math.round(NHIEM_HP_PENALTY * t * 100)}% máu tối đa, không hồi máu ngoài giao chiến`;
   }
 
   // ---------------------------------------------------------------- Khắc ấn (đồ hoàn hảo)
@@ -372,5 +374,5 @@
 
   Object.assign(G, { durInfinite, mobFactor, gradeWear, durMax, durCur, isBroken, durPct, weaponWearPts, armorWearPts, applyWear, applyDeathWear, repairCost, repairFull, setOfLevel, setOfItem, setCounts, setBonusOf, statLabel, statUnit, upgradeCost, stoneTotal, upgradeFailDrops, normalizeInst, instStats, rollQuality, rollAffixes, affixValue, makeInst, perfection, sellPrice,
     PERFECT_MIN, SEAL_AFFIX_COUNT, canSeal, sealCost, SOCKET_MIN_Q, socketCost, unsocketCost, socketBlock, unsocketBlock,
-    NHIEM_STAT_MUL, NHIEM_HP_PENALTY, NHIEM_MAX, NHIEM_CHANCE, isRedGate, rollNhiem, isNhiem, nhiemLoad, nhiemHpMul, cleanseNhiem, nhiemText });
+    NHIEM_STAT_MULS, nhiemStatMul, NHIEM_HP_PENALTY, NHIEM_MAX, NHIEM_CHANCE, isRedGate, rollNhiem, isNhiem, nhiemLoad, nhiemHpMul, cleanseNhiem, nhiemText });
 })(typeof module === 'object' && module.exports ? require('../core') : self.GameData);

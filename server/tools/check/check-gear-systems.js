@@ -236,8 +236,16 @@ head('5. Vết Nhiễm (nhiễm đỏ)');
   ok(st.nhiem === 2, 'calcStats báo số bậc nhiễm đang mang', st.nhiem);
   ok(st.maxHp < hpClean, 'mặc đồ nhiễm làm giảm máu tối đa', `${hpClean} → ${st.maxHp}`);
 
-  // Sàn 30%: nhiễm cực nhiều cũng không mất quá 30% máu
-  ok(G.nhiemHpMul(100) >= 0.7, 'máu không bao giờ giảm quá 30%', G.nhiemHpMul(100));
+  // Trừ theo tổng bậc, không có trần; máu tối đa vẫn không xuống dưới 1
+  ok(Math.abs(G.nhiemHpMul(10) - 0.4) < 1e-9, '10 bậc trừ đủ 60% máu', G.nhiemHpMul(10));
+  ok(G.nhiemHpMul(30) === 0, 'tổng bậc quá lớn: hệ số máu về 0', G.nhiemHpMul(30));
+  const full = mkPlayer(30);
+  for (const slot of G.SLOTS) full.equip[slot] = { ...base, nhiem: 3 };
+  ok(G.calcStats(full).maxHp === 1, 'máu tối đa thấp nhất là 1', G.calcStats(full).maxHp);
+
+  // Bậc càng cao chỉ số càng mạnh
+  const tiers = [1, 2, 3].map((n) => G.instStats({ ...base, nhiem: n }).main.hp);
+  ok(sClean.hp < tiers[0] && tiers[0] < tiers[1] && tiers[1] < tiers[2], 'chỉ số tăng theo bậc nhiễm', `${sClean.hp} < ${tiers.join(' < ')}`);
 
   // Gột sạch: giữ nguyên chỉ số đã roll, chỉ mất phần cộng thêm của nhiễm
   const inst = { ...base, nhiem: 3 };

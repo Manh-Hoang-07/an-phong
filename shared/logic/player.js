@@ -151,7 +151,7 @@
     // nhưng biến hình KHÔNG ĐƯỢC làm thể lực tụt xuống dưới dạng thường — Ấn I (1.2) từng lấy 1.3 → 1.2.
     // Lấy max để ấn yếu vẫn giữ nguyên mức thường, ấn mạnh (≥1.5) mới tăng thêm.
     const staMul = aw ? Math.max(formSta, G.STAMINA.maxMul) : G.STAMINA.maxMul;
-    // Vết Nhiễm: món đang mặc bị nhiễm đỏ thì trừ máu tối đa (6% mỗi bậc, sàn 30%).
+    // Vết Nhiễm: món đang mặc bị nhiễm đỏ thì trừ máu tối đa (6% mỗi bậc, tính theo tổng, không có trần).
     // Đây là cái giá của việc mặc đồ nhiễm — ăn chỉ số thì mất máu.
     const nhiem = nhiemLoad(player);
     if (nhiem) hp *= nhiemHpMul(nhiem);
@@ -161,7 +161,7 @@
     const fu = player.fusion && player.fusion.until > Date.now() ? G.shadowFusion(player, player.fusion.souls) : null;
     if (fu) { hp += fu.hp; mp += fu.mp; def += fu.def; }
     return {
-      maxHp: Math.round(hp), maxMp: Math.round(mp), atk: Math.round(atk), def: Math.round(def),
+      maxHp: Math.max(1, Math.round(hp)), maxMp: Math.round(mp), atk: Math.round(atk), def: Math.round(def),
       maxSta: Math.round((G.STAMINA.base + G.STAMINA.perLevel * (lv - 1) + G.STAMINA.perAgi * (p.agi || 0)) * staMul * (sc && sc.bonus && sc.bonus.sta ? sc.bonus.sta : 1)) + eq.sta + (fu ? fu.sta : 0),
       crit: Math.min(60, r1(crit)), critDmg: Math.min(120, r1(eq.critdmg)), speed: speedFinal, skillMul, costMul, wtype,
       // Số bậc nhiễm đang mang — client đọc để chặn hồi máu ngoài giao chiến và hiện cảnh báo
