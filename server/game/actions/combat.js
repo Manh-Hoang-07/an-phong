@@ -69,7 +69,7 @@ function killOne(p, a, ev, lk, now) {
     if (aq && aq.need > (aq.progress || 0) && a.source === 'player' && !mon.passive) {
       aq.progress = (aq.progress || 0) + 1;
       ev.push({ t: 'msg', text: `Thử thách bí mật: hạ quái ${aq.progress}/${aq.need}.`, color: '#c6a7ff' });
-      if (aq.progress >= aq.need) ev.push({ t: 'msg', text: 'Thử thách hoàn tất. Hãy quay về NPC ẩn ở Tân Đô.', color: '#ffd54f' });
+      if (aq.progress >= aq.need) ev.push({ t: 'msg', text: 'Thử thách hoàn tất. Hãy quay về gặp Người Gác Màn ở Tân Đô I.', color: '#ffd54f' });
     }
     // Tiến độ nhiệm vụ tuần và phụ tuyến
     // Nhiệm vụ tuần tính cho bảng của làng nơi đang săn (xem periodic.js)

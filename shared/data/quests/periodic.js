@@ -19,5 +19,11 @@
   // Linh Ngọc của nhiệm vụ tuần ở bảng Tân Đô VII (cao nhất); các làng thấp hơn nhận theo hệ số làng bình phương (xem weeklyReward)
   const WEEKLY_NGOC = { kills: 5, bosses: 15 };
 
-  Object.assign(G, { DAILY_COUNT, DAILY_BONUS, WEEKLY_KILLS, WEEKLY_BOSSES, WEEKLY_NGOC });
+  // ---------------------------------------------------------------- Chăm chỉ liên tiếp (điều kiện được giới thiệu tới Người Gác Màn)
+  // days: số ngày LIÊN TIẾP nhận thưởng hoàn thành cả 3 nhiệm vụ ngày (ở bất kỳ làng nào, mỗi ngày tính một lần).
+  // weeks: số tuần LIÊN TIẾP nhận đủ cả thưởng diệt quái và thưởng trùm trên cùng một bảng làng.
+  // Lỡ một ngày / tuần thì chuỗi đó đếm lại từ đầu; đã đạt mốc một lần thì giữ luôn.
+  const DILIGENCE = { days: 30, weeks: 4 };
+
+  Object.assign(G, { DILIGENCE, DAILY_COUNT, DAILY_BONUS, WEEKLY_KILLS, WEEKLY_BOSSES, WEEKLY_NGOC });
 })(typeof module === 'object' && module.exports ? require('../../core') : self.GameData);

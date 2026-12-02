@@ -28,6 +28,15 @@
       <div class="muted" style="margin-top:4px">Nhiệm vụ ngày và tuần không còn thưởng sách kỹ năng.</div>
       <div class="row" style="margin-top:8px">${(p.dailyByMap[here] || {}).bonus ? '<span class="okc">✓ Đã nhận hôm nay</span>'
         : `<button class="btn ${all ? 'primary' : ''}" data-act="daily_bonus" ${all ? '' : 'disabled'}>Nhận thưởng thêm</button>`}</div></div>`;
+    if (!G.hiddenNpcUnlocked(p)) {
+      const row = (kind, unit, hint) => {
+        const s = G.streakState(p, kind, App.serverNow());
+        return `<div class="${s.done ? 'okc' : ''}">${s.done ? '✓' : '•'} ${s.done ? s.need : s.streak}/${s.need} ${unit} liên tiếp` +
+          (s.done ? '' : ` · <span class="muted">${s.counted ? 'đã tính kỳ này' : hint}</span>`) + '</div>';
+      };
+      html += `<div class="detail" style="margin-top:10px"><b>🔥 Chuỗi chăm chỉ</b> <span class="muted">(lỡ một kỳ là đếm lại)</span>
+        ${row('day', 'ngày', 'hôm nay chưa nhận thưởng thêm')}${row('week', 'tuần', 'tuần này chưa nhận đủ 2 thưởng')}</div>`;
+    }
     if ((p.weeklyByMap || {})[here]) {
       const w = p.weeklyByMap[here], wr = G.weeklyReward(p.level, here);
       const rows = [

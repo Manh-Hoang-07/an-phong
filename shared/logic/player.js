@@ -220,6 +220,7 @@
       awakenTier: 0, formChoice: 'awaken1', formActive: false, hiddenNpcActive: false, villages: ['lang'], titles: [], choices: {},
       kyNguyen: { owned: [], active: [] },   // 5 phúc duyên: đã mua / đang bật (active ⊆ owned)
       advancement: { quest: null, done: {}, unlocked: {} },
+      diligence: {},   // chuỗi chăm chỉ liên tiếp { day, week }: { last, streak, done } (xem streakRecord)
       points: { str: 5, vit: 5, agi: 5, spi: 5 }, freePoints: 0,
       hp: null, mp: null,
       map: NEW_PLAYER_MAP, x: null, y: null,

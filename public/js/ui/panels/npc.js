@@ -11,7 +11,8 @@
     UI._.S.npcId = id;
     const q = G.QUESTS[p.quest.step];
     const opts = [];
-    if (id === 'npc_an') {
+    // Đang đi gặp theo lời giới thiệu thì chưa mở: chỉ trò chuyện như NPC thường
+    if (id === 'npc_an' && G.hiddenNpcUnlocked(p)) {
       // Chỉ hiện ấn kế tiếp (ấn mở lần lượt) cùng Tiến Hóa Chức Nghiệp; xếp theo cấp yêu cầu
       const nextAw = G.AWAKENS[p.awakenTier || 0];
       const milestones = [['evolution',25,'Sách Tiến Hóa Chức Nghiệp']];
@@ -72,7 +73,7 @@
     if (id === 'su_pho') {
       const usedN = G.usedSkillSlots(p, false), capN = G.skillCap(p, false);
       if (!p.school) opts.unshift('<button class="btn" disabled>Hãy thức tỉnh class trước khi học kỹ năng.</button>');
-      else if (!opts.some(o => o.includes('📘'))) opts.unshift('<button class="btn" disabled>Chưa có chiêu nào hợp class và cấp của cậu để học.</button>');
+      else if (!opts.some(o => o.includes('📘') || o.includes('❗'))) opts.unshift('<button class="btn" disabled>Chưa có chiêu nào hợp class và cấp của cậu để học.</button>');
       opts.push(`<div class="muted" style="font-size:12px;margin-top:4px">Đã học ${usedN}/${capN} kỹ năng thường. Làm nhiệm vụ nhận sách rồi đọc trong Túi đồ; đầy ô thì dùng Sách Mở Rộng Ô Kỹ Năng hoặc giữ sách để đổi.</div>`);
     }
     if (n.role === 'daily') opts.push('<button class="btn primary" data-act="open" data-panel="daily">📋 Xem nhiệm vụ hằng ngày</button>');

@@ -234,9 +234,7 @@ const ItemArt = (() => {
     // nhiệm vụ
     manh_vai_den: () => shard('#2c2a36') + `<path d="M36 26 a8 8 0 1 0 0 14 a6 6 0 1 1 0-14z" fill="#e8d56a"/>`,
     tinh_the_xanh: () => crystal('#4ac8ff', 0.95), loi_nang_luong: () => core('#ff9a3c'), manh_an_1: () => core('#e8384a', ''),
-    the_bai_minh: () => card('#e8d8b0', '#e07a4a'), doan_kiem_ga: () => rot(path('M32 6 L38 14 L34 24 L38 32 L26 32 L30 22 L26 14Z', '#c8d0dc', 2) + rect(20, 32, 24, 5, '#c8a45a', 2) + rect(29, 37, 6, 14, '#6b4a2f', 2), 35),
-    khan_binh_minh: () => path('M8 20 Q24 8 40 18 Q52 26 56 18 V34 Q50 42 38 34 Q24 26 10 38 Z', '#e8603a', 2.2) + path('M10 38 L6 54 L18 48 L16 40Z', '#c8402a', 1.8),
-    thao_duoc_do: () => herb('#58b848', '#e0384a'), doc_to_dac: () => bottle('#3a2a50', 1, circ(32, 44, 5, '#7be05a', 1.4)),
+    doc_to_dac: () => bottle('#3a2a50', 1, circ(32, 44, 5, '#7be05a', 1.4)),
     hang_that_lac: () => crate('#b98c5a', '#e0384a'), chia_khoa_kho: () => key('#d8b45a'), manh_ao_tho_san: () => path('M10 14 L30 8 L54 16 L50 36 L56 52 L28 56 L12 44 Z', '#7a8a58', 2.2) + path('M16 20 L48 22 M18 34 L44 36', 'none', 1.4).replace(OUT, '#4a5a38'),
     chia_khoa_long_giam: () => key('#8fa0b8'), thu_lam_suong: () => path('M8 14 H56 V50 H8 Z', '#efe4c8', 2.2) + path('M8 14 L32 36 L56 14', 'none', 2) + circ(32, 38, 6, '#8a4ad8', 1.8) + `<path d="M30 36 a3.4 3.4 0 1 0 0 5 a2.6 2.6 0 1 1 0-5z" fill="#f2e6a0"/>`,
     valy_thuy_xa: () => path('M32 6 C54 12 56 40 32 58 C8 40 10 12 32 6Z', '#2fb8a8', 2.2) + path('M32 12 Q44 26 32 52 Q20 26 32 12Z', '#7ff0d8', 1.2) + `<path d="M22 18 Q28 12 34 16" fill="none" stroke="#fff" stroke-width="2.2" opacity="0.6" stroke-linecap="round"/>`,

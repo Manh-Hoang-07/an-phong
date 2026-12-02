@@ -9,6 +9,7 @@
   function npcHere(player, mapId, npcId) {
     const m = MAPS[mapId];
     if (!m || !Object.values(m.npcs).includes(npcId)) return false;
+    if (npcId === 'npc_an') return hiddenNpcVisible(player);
     const ap = NPCS[npcId] && NPCS[npcId].appear;
     if (!ap) return true;
     const ranges = ap[mapId];
@@ -17,6 +18,33 @@
     // Khoảng [từ, đến] viết bằng mã nhiệm vụ ('c2q6') hoặc chỉ số; chèn thêm nhiệm vụ không làm lệch
     const at = (v, edge) => { if (typeof v !== 'string') return v; const i = QUESTS.findIndex(x => x.id === v); return i < 0 ? (edge ? Infinity : -1) : i; };
     return ranges.some(([a, b]) => step >= at(a, false) && step <= at(b, true));
+  }
+
+  // ---------------------------------------------------------------- Người Gác Màn (NPC ẩn)
+  const hiddenNpcUnlocked = (player) => !!(player.advancement && player.advancement.unlocked && player.advancement.unlocked.npc_an);
+  // Hiện trên bản đồ: đã mở vĩnh viễn, hoặc đang đi gặp theo lời giới thiệu
+  const hiddenNpcVisible = (player) => hiddenNpcUnlocked(player) || !!(player.side && player.side.active && player.side.active['bm-2']);
+
+  // ---------------------------------------------------------------- Chuỗi chăm chỉ liên tiếp (xem G.DILIGENCE)
+  const STREAKS = {
+    day: { need: () => G.DILIGENCE.days, key: (ms) => dailyDate(ms), span: 86400000 },
+    week: { need: () => G.DILIGENCE.weeks, key: (ms) => weekKey(ms), span: 7 * 86400000 },
+  };
+  // Trạng thái một chuỗi: không có kỳ này lẫn kỳ liền trước thì chuỗi đã đứt (0)
+  function streakState(player, kind, now = Date.now()) {
+    const k = STREAKS[kind], s = (player.diligence && player.diligence[kind]) || {};
+    const counted = !!s.last && s.last === k.key(now);
+    const alive = counted || (!!s.last && s.last === k.key(now - k.span));
+    return { streak: alive ? s.streak || 0 : 0, need: k.need(), done: !!s.done, counted };
+  }
+  // Ghi nhận ngày / tuần hiện tại. Trả về trạng thái mới (justDone: vừa đạt mốc), hoặc null nếu kỳ này đã tính rồi.
+  function streakRecord(player, kind, now = Date.now()) {
+    const before = streakState(player, kind, now);
+    if (before.counted) return null;
+    const d = player.diligence || (player.diligence = {});
+    const streak = before.streak + 1;
+    d[kind] = { last: STREAKS[kind].key(now), streak, done: before.done || streak >= before.need };
+    return { ...streakState(player, kind, now), justDone: !before.done && d[kind].done };
   }
 
   // Ngày theo giờ Việt Nam (UTC+7), dạng 2026-11-04
@@ -165,7 +193,7 @@
         }
       }
       const mobs = [...new Set(Object.values(m.spawns || {}).map(mid => MONSTERS[mid] && MONSTERS[mid].name).filter(Boolean))];
-      const npcs = [...new Set(Object.values(m.npcs || {}).map(nid => NPCS[nid] && NPCS[nid].name).filter(Boolean))];
+      const npcs = [...new Set(Object.values(m.npcs || {}).filter(nid => nid !== 'npc_an' || hiddenNpcVisible(player)).map(nid => NPCS[nid] && NPCS[nid].name).filter(Boolean))];
       return { id, name: m.name, theme: m.theme, here, ok, reason, via, mobs, npcs };
     });
   }
@@ -178,6 +206,11 @@
   function sideReqDone(player, req) {
     return QUESTS.some(q => q.id === req) ? questDone(player, req) : sideDone(player, req);
   }
+  // Mắt xích trước trong chuỗi khảo hạch coi như đã qua nếu người chơi học tuyệt kỹ của nó bằng đường khác (mã quà, mua lại sách)
+  function sideTaught(player, id) {
+    const q = sideById(id);
+    return !!(q && q.teaches && G.skillLevel(player, q.teaches));
+  }
   function sideAvailable(player, id) {
     const q = sideById(id);
     if (!q || sideDone(player, id) || sideActive(player, id)) return false;
@@ -188,7 +221,31 @@
       if (!sk || !player.school || !G.availableSkills(player).includes(q.skill)) return false;
       if (G.skillLevel(player, q.skill) || player.level < sk.level) return false;
     }
-    return (q.req || []).every(r => sideReqDone(player, r));
+    // Khảo hạch tuyệt kỹ: đã có class, đủ cấp tuyệt kỹ, chưa học nó
+    if (q.teaches) {
+      const sk = G.SKILLS[q.teaches];
+      if (!sk || !player.school || G.skillLevel(player, q.teaches) || player.level < sk.level) return false;
+    }
+    if (q.secret && hiddenNpcUnlocked(player)) return false;
+    if (q.gate) return sideGateLines(player, q).every(l => l[1]);
+    return (q.req || []).every(r => sideReqDone(player, r) || sideTaught(player, r));
+  }
+  // Điều kiện nhận của phụ tuyến có `gate`: [mô tả, đã đạt]
+  function sideGateLines(player, q) {
+    const g = q.gate || {}, out = [];
+    if (g.level) out.push([`Đạt cấp ${g.level} (đang cấp ${player.level})`, player.level >= g.level]);
+    if (g.rank) out.push([`Hạng thợ săn ${g.rank} (đánh giá ở Hội trưởng Khải)`, G.RANK_ORDER.indexOf(G.playerRank(player)) >= G.RANK_ORDER.indexOf(g.rank)]);
+    for (const r of q.req || []) {
+      const main = QUESTS.find(x => x.id === r), side = main ? null : sideById(r);
+      out.push([main ? `Xong chính tuyến "${main.name}"` : `Xong phụ tuyến "${side.name}" của ${NPCS[side.npc].name}`, sideReqDone(player, r)]);
+    }
+    if (g.diligence) {
+      for (const [kind, text] of [['day', 'ngày liên tiếp làm đủ 3 nhiệm vụ ngày'], ['week', 'tuần liên tiếp nhận đủ 2 thưởng tuần']]) {
+        const s = streakState(player, kind);
+        out.push([`${s.need} ${text}: ${s.done ? s.need : s.streak}/${s.need}`, s.done]);
+      }
+    }
+    return out;
   }
   // Danh sách mục tiêu của phụ tuyến: [mô tả, đã xong]
   function sideLines(player, q) {
@@ -294,5 +351,5 @@
   // Gắn Linh Ngọc mốc cốt truyện vào phần thưởng nhiệm vụ để giao diện hiện ra (xem NGOC_MILESTONES)
   for (const q of QUESTS) if (G.NGOC_MILESTONES[q.id] && q.reward) q.reward.linhNgoc = G.NGOC_MILESTONES[q.id];
 
-  Object.assign(G, { questMinLevel, questGuide,npcAt, gateOf, portalStatus, gateDestinations, mapList, npcHere, npcMaps, npcByRole, villageOf, villageRewardMult, dailyDate, dailyReward, weekKey, weeklyReward, questDone, sideById, sideDone, sideActive, sideReqDone, sideAvailable, sideLines, sideReady });
+  Object.assign(G, { questMinLevel, questGuide,npcAt, gateOf, portalStatus, gateDestinations, mapList, npcHere, npcMaps, npcByRole, villageOf, villageRewardMult, dailyDate, dailyReward, weekKey, weeklyReward, questDone, sideById, sideDone, sideActive, sideReqDone, sideAvailable, sideGateLines, sideLines, sideReady, hiddenNpcUnlocked, hiddenNpcVisible, streakState, streakRecord });
 })(typeof module === 'object' && module.exports ? require('../core') : self.GameData);

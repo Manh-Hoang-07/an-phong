@@ -88,7 +88,7 @@ const actions = {
   // Thức tỉnh class đặc biệt ở NPC ẩn (Người Gác Màn): chỉ class mở bằng mật mã, không phải chức nghiệp 2.
   // Lữ khách bí ẩn chỉ nhận mật mã, không chuyển chức.
   awaken_special(p, a, ev) {
-    if (p.map !== 'lang' || !p.hiddenNpcActive) fail('Hãy gọi Người Gác Màn ở Tân Đô (chat "npc an").');
+    if (p.map !== 'lang' || !G.hiddenNpcUnlocked(p)) fail('Hãy gặp Người Gác Màn ở Tân Đô I (cần được Lữ khách giới thiệu trước).');
     const sc = G.SCHOOLS[a.school];
     if (!sc || !sc.special) fail('Class này chưa mở khóa.');
     if (sc.evolved) fail('Chức nghiệp 2 chỉ mở bằng Sách Tiến Hóa Chức Nghiệp từ NPC ẩn.');

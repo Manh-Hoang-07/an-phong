@@ -82,7 +82,7 @@ const UI = (() => {
   const WEAPON_ICONS = Object.fromEntries(Object.entries(G.WEAPON_TYPES).map(([k, w]) => [k, w.icon]));
   const statText = (k, v) => `${G.statLabel(k)} +${v}${G.statUnit(k)}`;
   const qOf = (e) => (G.ITEMS[e.id] && G.ITEMS[e.id].slot ? (e.q || 1) : 1);
-  const NPC_ICONS = { lao_su: '🧑‍💼', su_pho: '🥋', tho_ren: '⚒️', ba_thuoc: '⚗️', tap_hoa: '🏪', tran_bao: '💎', thu_kho: '📦', lu_khach: '🧙', he_thong: '💠', vy: '🗡️', bang_nv: '📋', lam_suong: '🌙', tram: '🌀', cho: '🛒', khu_su: '🧭', truong_lang_5: '🧑‍💼', truong_lang_6: '🧑‍💼' };
+  const NPC_ICONS = { npc_an: '☠', lao_su: '🧑‍💼', su_pho: '🥋', tho_ren: '⚒️', ba_thuoc: '⚗️', tap_hoa: '🏪', tran_bao: '💎', thu_kho: '📦', lu_khach: '🧙', he_thong: '💠', vy: '🗡️', bang_nv: '📋', lam_suong: '🌙', tram: '🌀', cho: '🛒', khu_su: '🧭', truong_lang_5: '🧑‍💼', truong_lang_6: '🧑‍💼' };
   // NPC dịch vụ của từng làng (tho_ren_3, bang_nv_5...) dùng biểu tượng của NPC gốc
   for (const id in G.NPCS) {
     if (NPC_ICONS[id]) continue;
@@ -823,14 +823,6 @@ const UI = (() => {
     tip.style.top = Math.min(window.innerHeight - tip.offsetHeight - 6, r.top) + 'px';
   }
   function hideTip() { $('tooltip').classList.add('hidden'); }
-  async function hiddenChat() {
-    if (App.player?.map !== 'lang') { log('Không có hồi đáp.', '#bdbdbd'); return; }
-    const text = window.prompt('Chat NPC ẩn tại Tân Đô. Nhập "npc an" (hoặc "ncp an"):','npc an');
-    if (text == null) return;
-    const r = await Net.action('hidden_chat', { text });
-    if (r.ok && App.scene?.addHiddenNpc) App.scene.addHiddenNpc();
-  }
-
   function init() {
     $('panel-body').addEventListener('click', (e) => lib.onClick(e));
     // Thanh kéo âm lượng: chỉnh là nghe thay đổi ngay, không vẽ lại bảng (giữ được vị trí đang kéo)
@@ -866,7 +858,7 @@ const UI = (() => {
   const lib = { G, $, esc, fmt, skIcon, MENU_TABS, SLOT_ICONS, WEAPON_ICONS, statText, qOf, NPC_ICONS, isTouch, keyText, itemIcon, itemEmoji, refresh, tick, tickPets, tickBuffs, log, banner, askRespawn, hint, setMap, setAttackIcon, questLines, questReady, renderQuestTrack, activeSides, sideTrack, sidePanelHtml, dailyLines, dailyTrack, resetIn, openPanel, closePanel, renderPanel, act, cellHtml, itemInfo, durTag, durBar, shopHere, selectedEntry, showTip, hideTip, init, S, PANELS };
 
   return {
-    init, refresh, tick, tickPets, log, banner, askRespawn, hint, setMap, setMapCount, setAttackIcon, questReady, hiddenChat,
+    init, refresh, tick, tickPets, log, banner, askRespawn, hint, setMap, setMapCount, setAttackIcon, questReady,
     openPanel, closePanel, itemIcon, itemEmoji, petPanel, isOpen: () => !!panel, panelIs: (name) => !!panel && panel.name === name,   // openNpc, upgradeResult: gắn trong ui/panels
     bannerHistory: () => bannerHistory.slice(),
     _: lib,

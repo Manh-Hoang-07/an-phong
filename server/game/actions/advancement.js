@@ -22,19 +22,22 @@ G.AWAKENS.forEach((aw) => {
   MILESTONES['awaken' + aw.tier] = { level: aw.level, item: 'sach_bien_hinh_' + aw.tier, name: 'Biến Hình ' + ROMAN[aw.tier - 1], need: aw.level, tier: aw.tier };
 });
 
+// Người Gác Màn chỉ tiếp người đã được giới thiệu (xong phụ tuyến bm-2), ở Tân Đô I
 function hidden(p) {
-  if (p.map !== 'lang' || !p.hiddenNpcActive) fail('Không có hồi đáp. Hãy ở Tân Đô và chat "npc an".');
+  if (!G.hiddenNpcUnlocked(p)) fail('Người Gác Màn chưa chịu tiếp cậu.');
+  if (p.map !== 'lang') fail('Người Gác Màn chỉ đứng ở Tân Đô I.');
 }
 
 // Bậc Ấn đang chọn có mở khóa chưa
 const awakenOk = (p, choice) => { const t = G.awakenTierOf(choice); return t >= 1 && (p.awakenTier || 0) >= t; };
 
 module.exports = {
+  // Mật hiệu kiểu cũ (app còn gửi): chỉ có tác dụng với người đã mở NPC ẩn
   hidden_chat(p, a, ev) {
     const phrase = String(a.text || '').trim().toLowerCase();
-    if (p.map !== 'lang' || !['ncp an', 'npc an'].includes(phrase)) fail('Không có hồi đáp. Hãy nhập "npc an" hoặc "ncp an" khi đang ở Tân Đô.');
+    if (!['ncp an', 'npc an'].includes(phrase) || p.map !== 'lang' || !G.hiddenNpcUnlocked(p)) fail('Không có hồi đáp.');
     p.hiddenNpcActive = true;
-    ev.push({ t: 'msg', text: 'Một bóng người hiện ra trong con hẻm. Không cần đứng ở vị trí cụ thể; hãy đến gần người đó để tương tác.', color: '#c6a7ff' });
+    ev.push({ t: 'msg', text: 'Người Gác Màn đang đứng trên bục cao ở Khu Hiệp Hội. Hãy đến gần để nói chuyện.', color: '#c6a7ff' });
   },
 
   advancement_accept(p, a, ev) {

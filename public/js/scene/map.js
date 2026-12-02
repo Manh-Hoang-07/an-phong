@@ -608,24 +608,12 @@ WorldScene.mix(class WorldMap {
     }
   }
 
-  addHiddenNpc() {
-    if (this.mapId !== 'lang' || !App.player.hiddenNpcActive || this.hiddenNpcSprite) return;
-    const x = Phaser.Math.Clamp((this.player?.x || this.worldW * 0.5) + 100, 50, this.worldW - 50);
-    const y = this.groundY(Math.max(0, Math.floor((this.player?.y || 0) / T)), Math.floor(x / T));
-    const sprite = this.add.container(x, y - 28).setDepth(5);
-    const body = this.add.image(0, 28, 'npc_npc_an').setOrigin(0.5, 1).setScale(Art.hdScale('npc_npc_an'));   // chân ở gốc container +28 = mặt đất
-    this.tweens.add({ targets: body, y: 24, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });   // lơ lửng nhẹ
-    const label = this.add.text(0,-52,'Người Gác Màn',{fontSize:'12px',color:'#e1c6ff',stroke:'#000',strokeThickness:3}).setOrigin(.5);
-    sprite.add([body,label]).setSize(44,62).setInteractive(new Phaser.Geom.Rectangle(-22,-58,44,62),Phaser.Geom.Rectangle.Contains).on('pointerdown',()=>this.talkTo('npc_an',x));
-    this.hiddenNpcSprite=sprite; this.npcs.push({id:'npc_an',x,y,sprite,label,mark:{setVisible(){}},visible:true});
-  }
-
   refreshNpcMarks() {
     const p = App.player;
     if (this.portals) this.refreshPortals();
     const q = GameData.QUESTS[p.quest.step];
     for (const n of this.npcs) {
-      n.visible = n.id === 'npc_an' ? this.mapId === 'lang' && !!p.hiddenNpcActive : n.id === 'khu_su' ? true : GameData.npcHere(p, this.mapId, n.id);
+      n.visible = n.id === 'khu_su' ? true : GameData.npcHere(p, this.mapId, n.id);
       n.sprite.setVisible(n.visible); n.label.setVisible(n.visible);
       if (n.shadow) n.shadow.setVisible(n.visible);
       if (!n.visible) { n.mark.setVisible(false); continue; }

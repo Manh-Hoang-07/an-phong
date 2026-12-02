@@ -52,7 +52,7 @@
       greet: 'Cậu cũng nghe thấy giọng nói của Hệ thống, phải không? Nó không chọn ngẫu nhiên đâu. Nếu cậu biết mật mã, ta sẽ chỉ cho cậu một con đường khác.',
       // Lữ khách đi cùng cậu qua Chương 4: ở Tân Đô I trước và sau, giữa chừng đứng ở nơi nhiệm vụ cần
       appear: {
-        lang: [['q0', 'c3q10'], ['c5q1', 'c10q8']],
+        lang: [['q0', 'c3q10'], ['c5q1', 9999]],   // xong cốt truyện vẫn ở lại (người giới thiệu Người Gác Màn)
         tan_do_3: [['c3q11', 'c4q1']], vac_da: [['c4q1', 'c4q2']], cong_khai_hoan: [['c4q1', 'c4q2']],
         tan_do_4: [['c4q2', 'c4q3b'], ['c4q7', 'c4q8']],
         thu_vien: [['c4q4', 'c4q4b']], phong_luu_tru: [['c4q4b', 'c4q5']], dinh_thap: [['c4q6', 'c4q6']],

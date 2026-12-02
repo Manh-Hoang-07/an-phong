@@ -7,6 +7,17 @@ const { gainExp, gainGold, grantNgoc } = require('../core/progress');
 const { currentQuest, questComplete, onCurrentMapNpc, roleHere, giverMap, mustReturnTo } = require('../core/quests');
 const { ensureWeekly, ensureDaily, dailyDone } = require('../core/periodic');
 
+// Cộng chuỗi chăm chỉ (mỗi ngày / tuần một lần). Người đã mở NPC ẩn thì không cần báo nữa.
+function countStreak(p, kind, ev) {
+  const s = G.streakRecord(p, kind);
+  if (!s || G.hiddenNpcUnlocked(p)) return;
+  const unit = kind === 'day' ? 'ngày' : 'tuần';
+  if (s.justDone) ev.push({ t: 'msg', text: `[Hệ thống] Đã đạt ${s.need} ${unit} chăm chỉ liên tiếp.`, color: '#c6a7ff' });
+  else if (!s.done) ev.push({ t: 'msg', text: `[Hệ thống] Chuỗi chăm chỉ: ${s.streak}/${s.need} ${unit} liên tiếp.`, color: '#c6a7ff' });
+}
+// Tuần chỉ tính khi một bảng làng đã nhận đủ cả hai thưởng
+function countWeek(p, w, ev) { if (w.claimedKills && w.claimedBosses) countStreak(p, 'week', ev); }
+
 const actions = {
   talk(p, a, ev) {
     if (!onCurrentMapNpc(p, a.npc)) fail('NPC không ở đây.');
@@ -138,6 +149,10 @@ const actions = {
       ev.push({ t: 'msg', text: `[Hệ thống] Túi đồ mở rộng thêm ${r.bagPlus * 10} ô (${G.bagSize(p)} ô).`, color: '#69f0ae' });
     }
     if (q.obj.collect) for (const it in q.obj.collect) removeItem(p, it, q.obj.collect[it]);
+    if (r.unlockHidden) {
+      p.advancement.unlocked.npc_an = true;
+      ev.push({ t: 'msg', text: '[Hệ thống] Đã mở Người Gác Màn ở Tân Đô I: Ấn thức tỉnh và chức nghiệp 2.', color: '#c6a7ff' });
+    }
     delete p.side.active[q.id];
     if (!p.side.done.includes(q.id)) p.side.done.push(q.id);
     ev.push({ t: 'msg', text: `Hoàn thành phụ tuyến: ${q.name}`, color: '#ffd54f' });
@@ -175,6 +190,7 @@ const actions = {
       giveItem(p, 'da_cuong_hoa', r.kills.stones, ev);
       grantNgoc(p, r.kills.ngoc, 'weekly:kills:' + p.map, ev);
       ev.push({ t: 'msg', text: '[Hệ thống] Hoàn thành nhiệm vụ tuần: diệt quái.', color: '#ffd54f' });
+      countWeek(p, w, ev);
     } else if (kind === 'bosses') {
       if (w.claimedBosses) fail('Tuần này bạn đã nhận thưởng trùm rồi.');
       if (w.bosses < G.WEEKLY_BOSSES) fail(`Cần hạ ${G.WEEKLY_BOSSES} trùm (${w.bosses}/${G.WEEKLY_BOSSES}).`);
@@ -186,6 +202,7 @@ const actions = {
       giveItem(p, 'da_cuong_hoa_cao', r.bosses.stones, ev);
       grantNgoc(p, r.bosses.ngoc, 'weekly:bosses:' + p.map, ev);
       ev.push({ t: 'msg', text: `[Hệ thống] Hoàn thành nhiệm vụ tuần: hạ trùm.`, color: '#ffd54f' });
+      countWeek(p, w, ev);
     } else fail('Loại nhiệm vụ tuần không hợp lệ.');
   },
 
@@ -218,6 +235,7 @@ const actions = {
     ev.push({ t: 'msg', text: '[Hệ thống] Hoàn thành toàn bộ nhiệm vụ ngày!', color: '#ffd54f' });
     giveItem(p, 'da_cuong_hoa', b.stones, ev);
     for (const [id, n] of b.items) giveItem(p, id, n, ev);
+    countStreak(p, 'day', ev);
   },
 };
 

@@ -90,7 +90,7 @@
 
   // Mỗi tuyệt kỹ có một cuốn sách riêng: sach_tk_<id>. Không bán bằng xu.
   //  - Tuyệt kỹ class (kể cả tuyệt kỹ cũ): mua ở Lầu Trân Bảo bằng Linh Ngọc (giá theo cấp) hoặc nhận qua mã quà tặng
-  //  - Tuyệt kỹ dùng chung (ultAny, yếu hơn): nhận từ chuỗi nhiệm vụ Khảo hạch Tuyệt Kỹ của Hội trưởng Khải, không bán
+  //  - Tuyệt kỹ dùng chung (ultAny, yếu hơn): nhận từ chuỗi nhiệm vụ Khảo hạch Tuyệt Kỹ của Sư phụ kỹ năng, không bán
   // Giá Linh Ngọc của sách tuyệt kỹ theo sức mạnh (cấp): 20 → 50, 30 → 90, 35 → 110, 38 → 120
   // Siêu tuyệt kỹ (superUlt) là bậc trên tuyệt kỹ nên đắt gấp đôi: cấp 60 → 210 × 2 = 420.
   const ngocPriceOfUlt = (level) => Math.round((4 * level - 30) / 5) * 5;

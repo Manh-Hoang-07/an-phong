@@ -32,7 +32,15 @@ async function handle(userId, player, action) {
   ensureBoards(player);
   const ev = [];
   await fn(player, action, ev, userId);
+  noticeIntro(player, ev);
   return ev;
+}
+
+// Báo một lần khi người chơi vừa đủ điều kiện được Lữ khách giới thiệu tới Người Gác Màn
+function noticeIntro(p, ev) {
+  if (!p.advancement || p.advancement.introNotified || !G.sideAvailable(p, 'bm-1')) return;
+  p.advancement.introNotified = true;
+  ev.push({ t: 'msg', text: '[Hệ thống] Lữ khách bí ẩn muốn gặp cậu. Hãy tới hỏi chuyện.', color: '#c6a7ff' });
 }
 
 // Sửa dữ liệu cũ khi game thêm trường mới
@@ -62,7 +70,11 @@ function migrate(p) {
   if (!p.advancement || typeof p.advancement !== 'object') p.advancement = { quest: null, done: {}, unlocked: {} };
   if (!p.advancement.done) p.advancement.done = {};
   if (!p.advancement.unlocked) p.advancement.unlocked = {};
-  p.hiddenNpcActive = false; // lần nạp lại hoặc đổi map đều cần gọi NPC lại
+  p.hiddenNpcActive = false; // cờ gọi NPC ẩn kiểu cũ (app còn gửi hidden_chat), xóa mỗi lần nạp
+  // Người đã dùng NPC ẩn từ trước khi có lời giới thiệu (đã nhận / xong thử thách, có Ấn, chức nghiệp 2, class đặc biệt) được mở luôn
+  if (p.advancement.quest || Object.keys(p.advancement.done).length || p.awakenTier > 0 || p.advancement.unlocked.tu_linh_thuat_su
+    || p.school === 'tu_linh_thuat_su' || G.isEvolved(p.school) || G.SCHOOLS[p.school]?.special) p.advancement.unlocked.npc_an = true;
+  if (!p.diligence || typeof p.diligence !== 'object' || Array.isArray(p.diligence)) p.diligence = {};
   // ---------------------------------------------------------------- Migrate: trang bị đặc biệt → Kỳ Nguyên
   // Save cũ có thể đang giữ các món *_db_N (bua_db_1 … chuong_db_5) trong túi / đang mặc / kho / đất,
   // cùng Huyền Tinh Thạch. Cơ chế mới không còn các id này trong ITEMS, nên phải đổi sang quyền sở hữu

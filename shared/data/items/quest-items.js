@@ -10,10 +10,6 @@
     loi_nang_luong: { name: 'Lõi năng lượng', kind: 'quest', stack: true, desc: 'Vật phẩm nhiệm vụ ngày, rơi từ quái trong cổng.' },
     manh_an_1: { name: 'Lõi cổng đỏ', kind: 'quest', stack: true, desc: 'Lõi năng lượng của Cổng hạng D, vẫn còn đập như tim sống.' },
     // Vật phẩm phụ tuyến
-    the_bai_minh: { name: 'Thẻ bài của Minh', kind: 'quest', stack: true, desc: 'Thẻ bài thợ săn đã sờn, khắc tên Minh — đồng đội cũ của Vy.' },
-    doan_kiem_ga: { name: 'Đoạn kiếm gãy', kind: 'quest', stack: true, desc: 'Phần lưỡi kiếm gãy của đội Bình Minh, còn vương băng.' },
-    khan_binh_minh: { name: 'Khăn Bình Minh', kind: 'quest', stack: true, desc: 'Chiếc khăn đỏ sẫm của đội Bình Minh, lẫn trong bùn đầm lầy.' },
-    thao_duoc_do: { name: 'Thảo dược đỏ', kind: 'quest', stack: true, desc: 'Loại cỏ chỉ mọc nơi nước nhiễm đỏ, nguyên liệu chữa bệnh của Lan.' },
     doc_to_dac: { name: 'Độc tố đặc', kind: 'quest', stack: true, desc: 'Tuyến độc đặc quánh lấy từ Nhện Cống Ngầm, cần để bào chế thuốc.' },
     hang_that_lac: { name: 'Hàng thất lạc', kind: 'quest', stack: true, desc: 'Kiện hàng của tiệm Tư bị quái tha đi trong lúc giao hàng.' },
     chia_khoa_kho: { name: 'Chìa khóa kho', kind: 'quest', stack: true, desc: 'Chìa khóa đồng của Quản kho Bảo, rơi trong lúc dọn kho.' },

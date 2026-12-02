@@ -11,7 +11,8 @@
   const NPCS = (G.NPCS = G.NPCS || {});
 
   Object.assign(NPCS, {
-    npc_an: { name: 'Người Gác Màn', role: 'hidden', color: 0xb46bff, greet: 'Ta chỉ xuất hiện khi cậu gọi đúng mật hiệu.' },
+    // Chỉ hiện với người được Lữ khách giới thiệu (xem hiddenNpcVisible trong shared/logic/quests.js)
+    npc_an: { name: 'Người Gác Màn', role: 'hidden', color: 0xb46bff, greet: 'Ta chỉ để người bền chí nhìn thấy mình.' },
     he_thong: { name: 'Hệ thống', role: 'quest', color: 0x3fd0ff,
       greet: '[Hệ thống] Người chơi đã tỉnh lại. Đang chờ lệnh.' },
     lao_su: { name: 'Hội trưởng Khải', role: 'quest', color: 0x2b3a55,

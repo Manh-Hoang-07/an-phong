@@ -107,7 +107,6 @@ class WorldScene extends Phaser.Scene {
     this.buildPortals();
     this.buildNpcs();
     this.buildPlayer();
-    if (this.mapId === 'lang' && App.player.hiddenNpcActive) this.addHiddenNpc();
     this.buildCompanions();
     this.buildMonsters();
     this.buildShadows();
@@ -322,7 +321,6 @@ class WorldScene extends Phaser.Scene {
     // Hành động
     if (canAct) {
       if (this.pressed('KeyP') || this.tpressed('pets')) UI.openPanel(UI.petPanel());
-      if (this.pressed('KeyY')) UI.hiddenChat();
       if (this.pressed('KeyH') || this.tpressed('target')) this.cycleTarget();   // chọn mục tiêu kế (quái / đồ rơi)
       if (this.key('KeyJ') || App.touch.attack) this.basicAttack(time);
       for (let i = 0; i < 5; i++) if (this.pressed('Digit' + (i + 1)) || this.tpressed('s' + i)) this.useSkill(i, time);
@@ -432,7 +430,6 @@ class WorldScene extends Phaser.Scene {
     // Mở bảng hội thoại ngay; server ghi nhận lượt nói chuyện xong thì UI.refresh tự vẽ lại bảng (nhiệm vụ có thể vừa đổi)
     if (id === 'khu_su') { Khu.open(); return; }   // Người dẫn khu: mở thẳng danh sách 30 khu, không cần hội thoại / server
     UI.openNpc(id);
-    if (id === 'npc_an') return;
     Net.action('talk', { npc: id }).then(() => { if (this.sys.isActive()) this.refreshNpcMarks(); });
   }
 
