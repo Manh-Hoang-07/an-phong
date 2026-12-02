@@ -108,7 +108,7 @@ const actions = {
     ev.push({ t: 'msg', text: `Đã sửa ${n} món đang mặc (-${gold} xu, -${stones} đá).${skipped ? ` Còn ${skipped} món chưa đủ tiền sửa.` : ''}`, color: '#69f0ae' });
   },
 
-  // Khắc ấn: đồ đạt độ hoàn hảo 95% trở lên được thêm 1 dòng phụ thứ tư, vĩnh viễn.
+  // Khắc ấn: đồ đạt độ hoàn hảo 80% trở lên được thêm 1 dòng phụ thứ tư, vĩnh viễn.
   // Đây là chỗ duy nhất độ hoàn hảo có tác dụng thật (trước đây chỉ để hiển thị).
   seal(p, a, ev) {
     if (!roleHere(p, 'smith')) fail('Hãy đến gặp Thợ rèn.');

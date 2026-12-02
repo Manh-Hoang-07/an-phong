@@ -218,7 +218,7 @@
   // Đồ đạt PERFECT_MIN% độ hoàn hảo trở lên được khắc ấn MỘT LẦN ở Thợ rèn: thêm 1 dòng phụ thứ tư.
   // Đây là chỗ duy nhất độ hoàn hảo có tác dụng thật, không chỉ để hiển thị.
   // Khắc ấn xong thì đóng dấu `seal` để không khắc lại được (dòng phụ thứ tư là vĩnh viễn).
-  const PERFECT_MIN = 95;
+  const PERFECT_MIN = 80;
   const SEAL_AFFIX_COUNT = 4;
   function canSeal(inst) {
     const def = ITEMS[inst.id];

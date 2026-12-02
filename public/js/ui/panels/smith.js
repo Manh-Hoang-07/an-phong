@@ -76,7 +76,7 @@
           <div>Chi phí: <span class="${p.gold >= c.gold ? '' : 'bad'}">${fmt(c.gold)} xu</span>, <span class="${stones >= c.stones ? '' : 'bad'}">${c.stones} đá cường hóa</span></div>
           <div class="row" style="margin-top:10px"><button class="btn primary" data-act="repair" ${p.gold >= c.gold && stones >= c.stones ? '' : 'disabled'}>🔧 Sửa chữa</button></div></div>`;
     } else if (S.smithTab === 'seal') {
-      // Khắc ấn: chỉ đồ đạt độ hoàn hảo 95%+ và chưa khắc ấn
+      // Khắc ấn: chỉ đồ đạt độ hoàn hảo 80%+ và chưa khắc ấn
       const pf = G.perfection(e);
       if (e.seal) html += '<div class="detail muted">Món này đã được khắc ấn rồi (dòng phụ thứ tư là vĩnh viễn).</div>';
       else if (q < 2) html += '<div class="detail muted">Đồ Thường không có dòng phụ. Chỉ đồ Tốt trở lên mới khắc ấn được.</div>';

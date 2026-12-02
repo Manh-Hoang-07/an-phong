@@ -3,7 +3,7 @@
  * Kiểm tra 5 hệ thống trang bị thêm ngày 2026-11-16:
  *   1. Thưởng mặc đủ bộ (ngưỡng 6/10)
  *   2. fx trên cả 15 ô (đồ trùm dùng được hiệu ứng)
- *   3. Khắc ấn cho đồ hoàn hảo 95%+
+ *   3. Khắc ấn cho đồ hoàn hảo 80%+
  *   4. Kỹ năng do trang bị cấp (ô thứ 9)
  *   5. Vết Nhiễm trên đồ rơi ở cổng đỏ
  *
@@ -116,9 +116,9 @@ head('2. fx dùng được trên cả 15 ô');
 // ---------------------------------------------------------------- 3. Khắc ấn
 head('3. Khắc ấn cho đồ hoàn hảo');
 {
-  ok(G.PERFECT_MIN === 95, 'ngưỡng hoàn hảo là 95%', G.PERFECT_MIN);
+  ok(G.PERFECT_MIN === 80, 'ngưỡng hoàn hảo là 80%', G.PERFECT_MIN);
   const perfect = { id: 'kiem_bang_long', qty: 1, plus: 0, q: 4, roll: 1.2, aff: [['atk', 10, 1], ['hp', 100, 1], ['crit', 5, 1]] };
-  ok(G.perfection(perfect) >= 95, 'đồ roll cao đạt >= 95%', G.perfection(perfect));
+  ok(G.perfection(perfect) >= 80, 'đồ roll cao đạt >= 80%', G.perfection(perfect));
   ok(G.canSeal(perfect) === true, 'đồ hoàn hảo khắc ấn được');
   const c = G.sealCost(perfect);
   ok(c.gold > 0 && c.stones > 0, 'có chi phí', `${c.gold} xu · ${c.stones} đá`);
