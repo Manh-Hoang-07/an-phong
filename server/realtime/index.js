@@ -205,12 +205,14 @@ function worldOf(mapId, ch = 1) {
     w = new World(mapId, {
       emit: (obj) => { const q = outbox.get(key); if (q) q.push(obj); else outbox.set(key, [obj]); },
       // Quái lao trúng người chơi: SERVER tính sát thương (giáp, giảm sát thương, khiên, né, bất tử sau đòn...)
-      mobStrike: (mob, connId, now) => {
+      mobStrike: (mob, connId, now, dir) => {
         const c = byId.get(connId);
         const cs = c && cstate.get(c.userId);
         if (!cs) return;
         const w = worlds.get(key);
-        pcombat.hurt(c, cs, mob, Math.round(mob.def.atk * (mob.enraged ? 1.25 : 1)), { dir: c.x < mob.x ? -1 : 1, push: 260, k: 'lunge' }, now, w);
+        // Gửi vị trí quái (cùng mọi sự kiện đang chờ) TRƯỚC gói mất máu, để máy người chơi không thấy máu tụt khi quái chưa tới
+        if (w) { const o = { t: 'msnap', p: [w.snapOne(mob, now)] }; const q = outbox.get(key); if (q) q.push(o); else outbox.set(key, [o]); flushOutbox(); }
+        pcombat.hurt(c, cs, mob, Math.round(mob.def.atk * (mob.enraged ? 1.25 : 1)), { dir: dir || (c.x < mob.x ? -1 : 1), push: 260, k: 'lunge' }, now, w);
       },
       // Đòn đặc biệt của trùm (dậm đất, đạn, quét sàn...): server tính trúng / không (bossatk.js)
       bossAct: (mob, kind, now) => { const w = worlds.get(key); if (w) bossatk.act(w, mob, kind, now); },
@@ -281,10 +283,9 @@ function mobTick() {
       w.emptyAt = 0;
       w.step(now, players);
       bossatk.tick(w, now);
-      if (w.stepCount % 2 === 0) {
-        const snap = w.snapshot(now);
-        if (snap.length) { const o = { t: 'msnap', p: snap }; const q = outbox.get(key); if (q) q.push(o); else outbox.set(key, [o]); }
-      }
+      // Quái đi lại: gửi 100 ms một lần. Quái đang gồng / lao: gửi mỗi nhịp 50 ms.
+      const snap = w.snapshot(now, w.stepCount % 2 !== 0);
+      if (snap.length) { const o = { t: 'msnap', p: snap }; const q = outbox.get(key); if (q) q.push(o); else outbox.set(key, [o]); }
     } else if (w.ch !== 1 && now - (w.emptyAt || (w.emptyAt = now)) > CH_IDLE_MS) {
       worlds.delete(key);   // khu phụ vắng người đủ lâu: bỏ khỏi bộ nhớ (khu 1 giữ để lưu máu quái)
       continue;

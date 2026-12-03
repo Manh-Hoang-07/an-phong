@@ -212,6 +212,22 @@ console.log('\n7. Quái lao trúng người: server phát hiện va chạm và t
   hurtMsgs = count('php');
   ok(strikes.length >= 1 && hurtMsgs >= 1, 'quái lao tới → server gọi mobStrike và gửi php', `strikes=${strikes.length} php=${hurtMsgs}`);
   ok(strikes.length <= 2, 'mỗi lần lao chỉ trúng một lần', strikes.length);
+
+  // Một đòn lao từ đầu: trả về [ms từ lúc bắt đầu lao tới lúc trừ máu] (rỗng = không trúng)
+  const lungeOnce = (dy) => {
+    const got = [];
+    let t = (now += 5000), from = 0;
+    world.hooks.mobStrike = (m, id, at) => got.push(at - from);
+    Object.assign(mob, { state: 'windup', stateUntil: 0, lungeDir: 1, nextAttack: 1e15, strike: null, y: mob.homeY, vy: 0 });
+    const p = [{ id: conn.id, x: mob.x + 30, y: mob.y - 30 + dy, dead: false }];
+    for (let i = 0; i < 12; i++) { t += 50; world.step(t, p); if (!from && mob.state === 'lunge') from = t; }
+    return got;
+  };
+  if (!mob.def.fly && !mob.def.jumper) {
+    const same = lungeOnce(0);
+    ok(same.length === 1 && same[0] >= 100, 'chạm rồi mới trừ máu sau độ trễ 100 ms', JSON.stringify(same));
+    ok(lungeOnce(-32).length === 0, 'đứng trên bục cao hơn một ô thì không bị đòn lao trúng');
+  }
 }
 
 console.log('\n8. Đòn đặc biệt của trùm do server tính');

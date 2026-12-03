@@ -25,6 +25,13 @@ const STEP_MS = 50;
 const GRAVITY = 1300;
 const FLAG_SLOW = 1, FLAG_FREEZE = 2, FLAG_ENRAGE = 4;
 const ST = { move: 0, windup: 1, lunge: 2 };
+// Đòn lao: hộp trúng (nửa bề ngang / nửa chiều cao, px) sát với hình vẽ, và độ lùi giữa lúc chạm và lúc trừ máu.
+// Máy người chơi vẽ quái trễ khoảng một nhịp gửi + nội suy; trừ máu ngay lúc chạm thì trên màn hình quái còn ở xa.
+const HIT_X = 34, HIT_X_BIG = 70;       // quái đi bộ: |p.x - m.x|
+const HIT_Y = 30;                       // quái đi bộ: |chân người - chân quái| (nhỏ hơn một ô 32 px: đứng trên bục là thoát)
+const FLY_X = 34, FLY_Y = 40;           // quái bay: tâm quái so với tâm thân người
+const FLY_X_BIG = 55, FLY_Y_BIG = 55;
+const HIT_DELAY_MS = 100;
 const CONTRIB_SHARE = 0.1;       // đánh được từ 10% máu quái trở lên thì được tính điểm kết liễu (nhận thưởng như người hạ)
 const MAX_MOBS = 300;
 // Quái thường hồi sinh chậm gấp 3 so với dữ liệu gốc (người chơi thấy hiện lại quá nhanh). Trùm / thủ lĩnh giữ nguyên.
@@ -79,7 +86,7 @@ class World {
       uid: this.nextUid++, id, def, x, y, vy: 0, f: Math.random() < 0.5 ? -1 : 1, hp: maxHp, maxHp, alive: true,
       baseHp: maxHp, scale: 1, threat: new Map(), target: null,
       homeX: x, homeY: y, span, minion: !!opts.minion, owner: opts.owner == null ? null : opts.owner, bornAt: Date.now(), deaths: 0, respawnAt: 0, key: opts.key || null,
-      aggro: false, state: 'move', stateUntil: 0, lungeDir: 1, lvx: 0, lvy: 0,
+      aggro: false, strike: null, state: 'move', stateUntil: 0, lungeDir: 1, lvx: 0, lvy: 0,
       nextAttack: 0, nextTurn: 0, nextJump: 0, nextSlam: 0, nextSpecial: 0, patrol: 0,
       slowUntil: 0, freezeUntil: 0, stunUntil: 0, knockUntil: 0, enraged: false, fled: false,
       contrib: new Map(),
@@ -144,11 +151,20 @@ class World {
     return this.mobs.map((m) => this.full(m, now));
   }
 
-  // Gói vị trí chỉ gồm con đã thay đổi từ lần gửi trước
-  snapshot(now) {
+  // Mục msnap của MỘT con (đánh dấu là đã gửi): dùng để báo vị trí quái ngay trước khi báo người chơi mất máu
+  snapOne(m, now) {
+    const x = Math.round(m.x), y = Math.round(m.y), f = m.f, st = ST[m.state], fl = this.flags(m, now);
+    m.sx = x; m.sy = y; m.sf = f; m.ss = st; m.sfl = fl;
+    return [m.uid, x, y, f, st, fl];
+  }
+
+  // Gói vị trí chỉ gồm con đã thay đổi từ lần gửi trước.
+  // `urgentOnly`: chỉ con đang gồng / lao (hoặc vừa thôi) — gửi chen giữa hai nhịp thường để đòn đánh nhìn kịp.
+  snapshot(now, urgentOnly = false) {
     const out = [];
     for (const m of this.mobs) {
       if (!m.alive) continue;
+      if (urgentOnly && m.state === 'move' && m.ss === ST.move) continue;
       const x = Math.round(m.x), y = Math.round(m.y), f = m.f, st = ST[m.state], fl = this.flags(m, now);
       // So sánh trực tiếp thay vì tạo chuỗi `join(',')` rồi so sánh: hàm này chạy 10 lần/giây cho
       // mỗi bản đồ có người, và bản đồ trùm có thể có hàng trăm quái. Cùng kết quả, không cấp phát chuỗi.
@@ -203,7 +219,7 @@ class World {
     m.alive = false;
     m.hp = 0;
     m.deaths++;
-    m.aggro = false; m.state = 'move'; m.sx = NaN; m.sy = NaN; m.threat.clear(); m.target = null;
+    m.aggro = false; m.strike = null; m.state = 'move'; m.sx = NaN; m.sy = NaN; m.threat.clear(); m.target = null;
     this.dirty = true;
     if (!m.minion) this.removeMinionsOf(m.uid);   // trùm chết thì quái phụ của nó biến mất
     const kid = `${this.kidPrefix || this.mapId}.${m.uid}.${m.deaths}`;   // theo khu để phiếu thưởng không trùng giữa các khu
@@ -228,7 +244,7 @@ class World {
   // Hồi sinh: CHỈ xảy ra sau khi quái đã chết. Đây là chỗ duy nhất đưa máu về đầy.
   respawn(m) {
     m.maxHp = m.baseHp; m.scale = 1; m.threat.clear(); m.target = null;
-    m.hp = m.maxHp; m.alive = true; m.aggro = false; m.state = 'move'; m.enraged = false; m.fled = false;
+    m.hp = m.maxHp; m.alive = true; m.aggro = false; m.strike = null; m.state = 'move'; m.enraged = false; m.fled = false;
     m.slowUntil = m.freezeUntil = m.stunUntil = m.knockUntil = 0; m.nextSpecial = m.nextSlam = 0; m.vy = 0;
     m.x = m.homeX; m.y = m.homeY; m.sx = NaN; m.sy = NaN; m.respawnAt = 0;
     this.dirty = true;
@@ -326,6 +342,13 @@ class World {
 
     if (big && !m.enraged && m.hp < m.maxHp * 0.5) this.enrage(m, now);
 
+    // Đòn đã chạm từ trước, nay tới lúc trừ máu. Bị đóng băng / choáng trong lúc đó thì đòn bị cắt.
+    if (m.strike && now >= m.strike.at) {
+      const s = m.strike;
+      m.strike = null;
+      if (now >= m.freezeUntil && now >= (m.stunUntil || 0) && living.some((p) => p.id === s.id)) this.hooks.mobStrike(m, s.id, now, s.dir);
+    }
+
     if (now < m.freezeUntil) { if (m.state !== 'move') this.endAttack(m, now); this.fall(m, dt); return; }
     if (now < (m.stunUntil || 0)) { if (m.state !== 'move') this.endAttack(m, now); this.fall(m, dt); return; }
 
@@ -352,13 +375,15 @@ class World {
       m.x += m.lvx * dt;
       if (fly) m.y += m.lvy * dt;
       else { m.x = Math.max(m.span[0] - 4, Math.min(m.span[1] + 4, m.x)); this.fall(m, dt); }
-      // Đòn lao trúng người nào (chạm hộp va chạm) thì NGƯỜI ĐÓ nhận sát thương do server tính (hooks.mobStrike)
+      // Đòn lao trúng người nào (chạm hộp va chạm) thì NGƯỜI ĐÓ nhận sát thương do server tính (hooks.mobStrike),
+      // trễ HIT_DELAY_MS để hình trên máy người chơi kịp tới nơi.
       if (!m.lungeHit && d.atk > 0 && this.hooks.mobStrike) {
-        const half = big ? 70 : 30;
         for (const p of living) {
-          const ddx = Math.abs(p.x - m.x), feet = p.y + 30;
-          const hitIt = fly ? Math.hypot(ddx, p.y - m.y) < 48 : ddx < half + 10 && Math.abs(feet - m.y) < 50;
-          if (hitIt) { m.lungeHit = true; this.hooks.mobStrike(m, p.id, now); break; }
+          if (this.touches(m, p, fly, big)) {
+            m.lungeHit = true;
+            m.strike = { id: p.id, at: now + HIT_DELAY_MS, dir: p.x < m.x ? -1 : 1 };
+            break;
+          }
         }
       }
       if (now >= m.stateUntil) this.endAttack(m, now);
@@ -419,6 +444,16 @@ class World {
         if (!fly) m.f = m.lungeDir;
       }
     }
+  }
+
+  touches(m, p, fly, big) {
+    const ddx = Math.abs(p.x - m.x), feet = p.y + 30;
+    if (!fly) return ddx < (big ? HIT_X_BIG : HIT_X) && Math.abs(feet - m.y) < HIT_Y;
+    if (ddx >= (big ? FLY_X_BIG : FLY_X) || Math.abs(p.y - m.y) >= (big ? FLY_Y_BIG : FLY_Y)) return false;
+    // Quái bay bay xuyên địa hình, nhưng không đánh xuyên: tường giữa hai bên, hoặc sàn ngay dưới chân người mà quái ở dưới sàn
+    const map = this.map, T = mapgrid.T;
+    if (map.isSolid(Math.floor((m.y + p.y) / 2 / T), Math.floor((m.x + p.x) / 2 / T))) return false;
+    return !(m.y > feet - 2 && map.isStand(Math.floor((feet + 2) / T), Math.floor(p.x / T)));
   }
 
   // Tầm đánh: client tính theo bề rộng hình quái; server không có số này nên dùng giá trị trung bình
